@@ -8,6 +8,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="DiagnosticGateRegression" />
     <Compile Include="../../Shared/*.cs" Link="Core/%(Filename)%(Extension)" />
     <Reference
       Include="Microsoft.CodeAnalysis"

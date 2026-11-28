@@ -48,6 +48,7 @@ internal struct SearchContactSample
     internal string Target;
     internal double Silence, X, Y, Z, Distance;
     internal bool Visible, Visited;
+    internal double UnstartedSeconds;
 }
 
 public sealed class SearchAbandonmentTrace
@@ -69,6 +70,7 @@ public sealed class SearchAbandonmentTrace
     public bool ForgetObserved { get; set; }
     public int Interruptions { get; set; }
     public bool PlaceVisited { get; set; }
+    public double UnstartedSeconds { get; set; }
     public string NativeSearchState { get; set; } = "";
     public string NativeSearchTarget { get; set; } = "";
     public bool NativeSearchActive { get; set; }
@@ -79,6 +81,11 @@ public sealed class SearchAbandonmentTrace
 // Source EnemyKnownChecker: forget a visited place after 20 seconds without news.
 public sealed class SearchAbandonment
 {
+    // Only the current goal feeds this clock. Secondary enemies can be checked between ticks.
+    internal const float UnstartedLimit = 45f;
+    private string? unstartedTarget;
+    private float lastSearchTick, searchSince, lastEvidence;
+    private DoorPoint searchOrigin, searchDestination;
     private SearchContactSample sample;
     private double requiredSilence;
     private string? state;
@@ -92,7 +99,7 @@ public sealed class SearchAbandonment
     {
         Target = sample.Target, Silence = sample.Silence, RequiredSilence = requiredSilence,
         X = sample.X, Y = sample.Y, Z = sample.Z, Distance = sample.Distance,
-        PlaceVisited = sample.Visited, State = state, Reason = reason, ForgetRequested = requested,
+        UnstartedSeconds = sample.UnstartedSeconds, PlaceVisited = sample.Visited, State = state, Reason = reason, ForgetRequested = requested,
     };
 
     internal string CurrentTarget => trace?.Target ?? sample.Target;
@@ -105,8 +112,36 @@ public sealed class SearchAbandonment
 
     public void ForgetFailure(string target) { }
 
+    internal void ResetUnstartedSearch() => unstartedTarget = null;
+
+    internal double ObserveUnstartedSearch(string target, float now, float stamp,
+        DoorPoint position, DoorPoint destination, bool unstarted)
+    {
+        if (!unstarted)
+        {
+            ResetUnstartedSearch();
+            return 0;
+        }
+
+        var displacement = position - searchOrigin;
+        if (unstartedTarget != target || stamp != lastEvidence || now < lastSearchTick
+            || now - lastSearchTick > 2f || displacement.Dot(displacement) >= 1
+            || destination.X != searchDestination.X || destination.Y != searchDestination.Y
+            || destination.Z != searchDestination.Z)
+        {
+            unstartedTarget = target;
+            lastEvidence = stamp;
+            searchOrigin = position;
+            searchDestination = destination;
+            searchSince = now;
+        }
+        lastSearchTick = now;
+        return now - searchSince;
+    }
+
     public void Clear()
     {
+        ResetUnstartedSearch();
         sample = default;
         state = null;
         trace = null;
@@ -142,6 +177,14 @@ public sealed class SearchAbandonment
         {
             state = "ended";
             reason = "search-check-out-of-scope";
+        }
+        else if (!contact.Visible && !contact.Visited && contact.UnstartedSeconds >= UnstartedLimit
+            && contact.Silence >= c.Silence)
+        {
+            state = "requested";
+            reason = "search-stalled-before-first-move";
+            requested = true;
+            ResetUnstartedSearch();
         }
         else if (!contact.Visible && contact.Visited && contact.Silence >= c.Silence)
         {

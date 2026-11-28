@@ -100,6 +100,7 @@ partial class DoorTransitRuntime
 
 class BotState
 {
+    public ReplayGestures Gestures;
     public ReloadTimingRuntime ReloadTiming = new();
     public BotComponent Owner = null!;
     public ContactDiagnosticGate AbandonLogs = new();
@@ -155,6 +156,9 @@ class Log
 
 partial class Probe
 {
+    static bool RecordingGestures => ReplayCapture.Essential && Api.Decisions.HasSubscribers;
+    void PublishGesture(BotState bot, string feature, string decision) =>
+        Api.Decisions.Publish(decision, error => throw error);
     static Probe Instance = null!;
     CometConfig config = new();
     Sink diagnostics = new();
@@ -168,6 +172,7 @@ partial class Probe
 
     public static void Run()
     {
+        ReplayCapture.Configure(true, true, true, true);
         int checks = 0;
         void Check(bool pass, string why)
         {

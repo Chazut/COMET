@@ -53,6 +53,28 @@ public sealed partial class Plugin
         return watch.ShouldRelease(e, now, place.TimeLastKnownUpdated, DP(b.Position), idle, reachable);
     }
 
+    private bool NativeSearchHasNotStarted(BotState s, Enemy e)
+    {
+        var b = e.Bot;
+        var search = b.Search;
+        return s.BotKind == "pmc" && b.SAINLayersActive
+            && b.Decision.CurrentCombatDecision == ECombatDecision.Search
+            && b.Decision.CurrentSelfDecision == ESelfActionType.None
+            && b.Decision.CurrentSquadDecision == ESquadDecision.None
+            && search.SearchActive && search.CurrentState == ESearchMove.None
+            && ReferenceEquals(search.SearchTarget, e)
+            && ReferenceEquals(search.PathFinder.TargetPlace, e.KnownPlaces.LastKnownPlace)
+            && e.Path.PathToEnemyStatus == NavMeshPathStatus.PathComplete
+            && b.Mover.ActivePath?.Status is (null or EBotMoveStatus.None or EBotMoveStatus.Complete)
+            && b.CurrentAction?.GetType().Name == "SearchAction"
+            && s.ActiveLabel.Length == 0 && !s.HoldAngle.Policy.Active
+            && !(s.AngleWatch.Policy.Active && s.AngleWatch.Policy.Trace?.Kind == "corner")
+            && !s.Ambush.Policy.Active && s.Door.SessionPlan.Length == 0 && !HasDoorAction(s)
+            && b.Aim.AimStatus == AimStatus.NoTarget && !b.Suppression.IsSuppressed
+            && b.ManualShoot.Reason == EShootReason.None && !b.BotOwner.ShootData.Shooting
+            && !HiddenBeingShot(b, 5f);
+    }
+
     private static bool NeedsAbandonment(EnemyKnownChecker checker, bool pending)
     {
         var p = Instance;
@@ -93,8 +115,12 @@ public sealed partial class Plugin
             )
                 return;
             var place = e.KnownPlaces.LastKnownPlace;
+            bool isGoal = ReferenceEquals(b.GoalEnemy, e);
             if (!__result || place == null)
+            {
+                if (isGoal) s.Abandonment.ResetUnstartedSearch();
                 return;
+            }
             if (s.StalledCover.IsCurrent(e, currentTime)
                 && StalledOnHiddenContact(s, e, currentTime, p.config.AmbushRadius))
             {
@@ -115,6 +141,12 @@ public sealed partial class Plugin
                 Visible = e.IsVisible,
                 Visited = place.HasArrivedPersonal || place.HasArrivedSquad,
             };
+            if (isGoal)
+            {
+                bool unstarted = !contact.Visible && !contact.Visited && p.NativeSearchHasNotStarted(s, e);
+                contact.UnstartedSeconds = s.Abandonment.ObserveUnstartedSearch(contact.Target, currentTime,
+                    e.KnownPlaces.TimeLastKnownUpdated, DP(b.Position), DP(point), unstarted);
+            }
             var counts = PerformanceCapture.Work;
             if (counts != null) counts.SearchEvaluations++;
             bool forget = s.Abandonment.EvaluateContact(contact, p.config.SearchAbandonment, true);
@@ -157,6 +189,7 @@ public sealed partial class Plugin
 
     private void EndAbandonment(BotState s, string reason, bool clear = false)
     {
+        s.Abandonment.ResetUnstartedSearch();
         if (
             s.Abandonment.CurrentState is "reached" or "checking" or "requested"
         )

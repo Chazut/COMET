@@ -75,6 +75,44 @@ static class SearchAbandonmentTests
             && p.ObserveForgotten("a", true), "native acknowledgement belongs to the current matching request");
         p.Clear();
         Check(gate.ReportFor(p, 3, true) == null && p.Current == null, "clearing releases latest observation");
+        // Reserve: the same unvisited place remained 29.15 m away with no new evidence.
+        var goal = new DoorPoint(145.41, -5.16, -137.89);
+        var feet = new DoorPoint(160, -5.16, -163.1);
+        var stalled = new SearchContactSample { Target = "Sanya", Distance = 29.15 };
+        bool SearchTick(int t, float stamp = 0, bool idle = true, DoorPoint? at = null,
+            DoorPoint? to = null, string target = "Sanya")
+        {
+            stalled.Target = target;
+            stalled.Silence = t - stamp;
+            stalled.UnstartedSeconds = p.ObserveUnstartedSearch(target, t, stamp, at ?? feet, to ?? goal, idle);
+            return p.EvaluateContact(stalled, c, true);
+        }
+        for (int i = 70; i < 115; i++)
+        {
+            Check(!SearchTick(i), "wait through a short unstarted search");
+            p.EvaluateContact(new SearchContactSample { Target = "secondary" }, c, true);
+        }
+        Check(SearchTick(115) && p.Current!.Reason == "search-stalled-before-first-move"
+            && !p.Current.PlaceVisited && p.Current.UnstartedSeconds == 45, "bilitv: release only the stale goal");
+        Check(p.ObserveForgotten("Sanya", true) && !p.Remembers("Sanya"), "can reacquire normally");
+        for (int i = 116; i < 161; i++) Check(!SearchTick(i, 116), "reacquisition restarts clock");
+        Check(!SearchTick(161, 161), "fresh evidence at deadline");
+        for (int i = 162; i < 206; i++) SearchTick(i, 161);
+        Check(!SearchTick(206, 161, idle: false), "entering a legitimate angle clears the timer");
+        for (int i = 207; i < 252; i++) Check(!SearchTick(i, 161), "no time inherited from angle");
+        var next = new DoorPoint(feet.X + 1, feet.Y, feet.Z);
+        Check(!SearchTick(252, 161, at: next), "one metre of real movement resets progress");
+        for (int i = 253; i < 297; i++) SearchTick(i, 161, at: next);
+        Check(!SearchTick(297, 161, at: next, to: feet), "changed destination resets the clock");
+        for (int i = 298; i < 342; i++) SearchTick(i, 161, at: next, to: feet);
+        Check(!SearchTick(346, 161, at: next, to: feet), "ghost or sampling gap resets time");
+        for (int i = 347; i < 391; i++) SearchTick(i, 161, at: next, to: feet);
+        Check(!SearchTick(391, 161, at: next, to: feet, target: "other"), "goal change starts fresh");
+        p.Clear();
+        c.Silence = 90;
+        for (int i = 0; i < 90; i++) Check(!SearchTick(i), "configured silence respected");
+        Check(SearchTick(90), "longer silence threshold observed");
+        c.Silence = 20;
         var watch = new StalledCoverContact();
         var sniper = new object();
         var other = new object();

@@ -30,7 +30,7 @@ var methods = new[]
 };
 string source =
     "using System;using System.Collections.Generic;using System.Reflection;using Comet.Core;using UnityEngine;using UnityEngine.AI;using SAIN.Components;using SAIN.Classes.Bot.Search;using SAIN.SAINComponent.Classes.EnemyClasses;using SAIN.SAINComponent.Classes.Decision;using SAIN.Preset.Shared.Enums;using static SAIN.SAINComponent.Classes.Search.SearchReasonsStruct;namespace Comet.Client;";
-source = "using SAIN.Preset.Shared.Models.Enums;" + source;
+source = "using SAIN.Preset.Shared.Models.Enums;using SAIN.Models.Enums;" + source;
 foreach (var file in new[] { "HiddenExecutionAdapter.cs", "SourceSearchAdapter.cs", "DoorSessionAdapter.cs" })
 {
     var t = CSharpSyntaxTree
@@ -64,7 +64,7 @@ var nativeScope = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root,
 source += "partial class Plugin {" + nativeScope + "}";
 var abandonment = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, "Client/SearchAbandonmentAdapter.cs")));
 source += "partial class Plugin {" + string.Join("\n", abandonment.GetRoot().DescendantNodes()
-    .OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.Text == "StalledOnHiddenContact")) + "}";
+    .OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.Text is "StalledOnHiddenContact" or "NativeSearchHasNotStarted")) + "}";
 var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
     .Split(Path.PathSeparator)
     .Append(typeof(HiddenEnemyDecision).Assembly.Location)
@@ -75,6 +75,8 @@ var c = CSharpCompilation.Create(
     new[]
     {
         CSharpSyntaxTree.ParseText(source),
+        CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, "Shared/ReplayCapture.cs")) +
+            "\ninternal static class CaptureSetup { [System.Runtime.CompilerServices.ModuleInitializer] internal static void Init() => ReplayCapture.Configure(true, true, true, true); }"),
         CSharpSyntaxTree.ParseText(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cases.cs"))
         ),

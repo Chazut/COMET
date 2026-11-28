@@ -12,6 +12,13 @@ using UnityEngine;
 using UnityEngine.AI;
 using static SAIN.SAINComponent.Classes.Search.SearchReasonsStruct;
 
+using SAIN.Models.Enums;
+
+namespace SAIN.Models.Enums
+{
+    public enum ESearchMove { None, DirectMove, Wait, Advance }
+    public enum EBotMoveStatus { None, ReadyToMove, Moving, Paused, DoorInteraction, Complete }
+}
 namespace UnityEngine
 {
     public static class Time
@@ -245,7 +252,9 @@ namespace SAIN.Classes.Bot.Search
 
     public class SearchClass
     {
-        public string CurrentState = "None";
+        public ESearchMove CurrentState;
+        public bool SearchActive;
+        public Enemy SearchTarget;
         public BotComponent Bot;
         public SearchDecider Decider = new();
         public SearchPathFinder PathFinder = new();
@@ -256,7 +265,7 @@ namespace SAIN.Components
 {
     public class MovePath
     {
-        public string Status = "Moving";
+        public EBotMoveStatus Status = EBotMoveStatus.Moving;
         public Vector3 Destination;
     }
 
@@ -266,8 +275,10 @@ namespace SAIN.Components
         public bool Moving;
     }
 
+    public class SearchAction { }
     public class BotComponent
     {
+        public object CurrentAction;
         public Suppression Suppression = new();
         public Mover Mover = new();
         public Vector3 Position;
@@ -439,6 +450,7 @@ namespace Comet.Client
         public BotComponent Owner;
         public TestAmbush Ambush = new(), HoldAngle = new(), AngleWatch = new();
         public StalledCoverContact StalledCover = new();
+        public string BotKind = "pmc", ActiveLabel = "";
         public TestDoor Door = new();
         public TestHandoff Handoff = new();
         public ECombatDecision Expected;
@@ -492,6 +504,7 @@ namespace Comet.Client
         TestLog Logger = new();
         internal bool SelectedDoor, NearbyDoor;
         bool HasDoorAction(BotState s) => false;
+        internal bool Unstarted(BotState s, Enemy e) => NativeSearchHasNotStarted(s, e);
         internal bool KeepSession(BotComponent b, BotState s)
         {
             var decision = ECombatDecision.None;
@@ -796,6 +809,43 @@ namespace Comet.Client
                     Check(p.CheckStall(b, s, t) == (situation == "iBDW" && t == 90), "complete path: " + situation + " @" + t);
                 }
             }
+            foreach (var scenario in new[] { "bilitv_youzi", "finished path", "native wait", "advancing",
+                "alternate action", "squad angle", "hold angle", "watched corner", "door", "paused path",
+                "walking", "aiming", "hurt", "medical", "new search target", "new place", "partial", "COMET hold" })
+            {
+                var (p, b, s) = Setup();
+                var e = b.GoalEnemy;
+                b.Decision.CurrentCombatDecision = ECombatDecision.Search;
+                b.CurrentAction = new SearchAction();
+                b.Search.SearchActive = true;
+                b.Search.SearchTarget = e;
+                b.Search.PathFinder.TargetPlace = e.KnownPlaces.LastKnownPlace;
+                b.Mover.ActivePath = null;
+                e.Path.PathToEnemyStatus = NavMeshPathStatus.PathComplete;
+                switch (scenario)
+                {
+                    case "finished path": b.Mover.ActivePath = new() { Status = EBotMoveStatus.Complete }; break;
+                    case "native wait": b.Search.CurrentState = ESearchMove.Wait; break;
+                    case "advancing": b.Search.CurrentState = ESearchMove.Advance; break;
+                    case "alternate action": b.CurrentAction = new object(); break;
+                    case "squad angle": b.Decision.CurrentSquadDecision = ESquadDecision.Overwatch; break;
+                    case "hold angle": s.HoldAngle.Active = true; break;
+                    case "watched corner": s.AngleWatch.Active = true; s.AngleWatch.Kind = "corner"; break;
+                    case "door": s.Door.SessionPlan = "trap"; break;
+                    case "paused path": b.Mover.ActivePath = new() { Status = EBotMoveStatus.Paused }; break;
+                    case "walking": b.Mover.ActivePath = new() { Status = EBotMoveStatus.Moving }; break;
+                    case "aiming": b.Aim.AimStatus = AimStatus.AimComplete; break;
+                    case "hurt": b.Medical.TimeSinceShot = 1; break;
+                    case "medical": b.Decision.CurrentSelfDecision = ESelfActionType.Heal; break;
+                    case "new search target": b.Search.SearchTarget = new Enemy(); break;
+                    case "new place": b.Search.PathFinder.TargetPlace = new Place(); break;
+                    case "partial": e.Path.PathToEnemyStatus = NavMeshPathStatus.PathPartial; break;
+                    case "COMET hold": s.ActiveLabel = "COMET:Hold"; break;
+                }
+                Check(p.Unstarted(s, e) == (scenario is "bilitv_youzi" or "finished path"),
+                    "Reserve unstarted search: " + scenario);
+            }
+
             foreach (var why in new[] { "door-mover-refused", "door-approach-timeout", "ambush-approach-timeout",
                 "peek-native-open-refused", "clear-open-timeout", "recon-door-did-not-open",
                 "move-stalled", "run-by-move-timeout", "step-move-stalled", "peek-return-no-path",

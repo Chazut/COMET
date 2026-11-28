@@ -67,6 +67,17 @@ known-enemy check. Movement, renewed contact, an active shot or angle, and
 explicit native or COMET holds interrupt the watch. Reacquisition remains native.
 
 
+### Native Search that never starts moving
+
+On Reserve, bilitv_youzi spent over five minutes in native Search with an
+unvisited contact 29 m away. SAIN reported a complete route and no search
+movement state. The fork can retain an unvisited enemy while searching.
+P09 releases the PMC's personal contact after 45 continuous seconds in this
+state on the same evidence and destination, with the configured silence
+threshold also met. A native wait, peek, occupied tactical action, renewed
+contact or actual movement interrupts the observation. SAIN can reacquire the
+target normally. P09 reports the elapsed time and the reason for release.
+
 ### A07 target selection order
 
 Like remix 7.6, the native close-combat check gets the full known-enemy list
