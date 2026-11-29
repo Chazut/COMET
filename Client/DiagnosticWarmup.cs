@@ -18,7 +18,7 @@ internal static class DiagnosticWarmup
             Methods,
             CombatMethods,
             Failed;
-        internal double Milliseconds;
+        internal double Milliseconds, CombatMilliseconds;
         internal readonly List<string> Unavailable = new();
 
         internal void Failure(string source, Exception ex)
@@ -58,6 +58,7 @@ internal static class DiagnosticWarmup
                 if (method.Name is "Choose" or "Accepted" or "SampleCrossfire" or "SampleTacticalDevices" or "RecordAbandonment")
                     entries.Add(method);
             PrepareCombat(entries, report);
+            report.CombatMilliseconds = clock.Elapsed.TotalMilliseconds;
         }
         prepareMethods &= !mono;
         var pending = new Queue<Type>();

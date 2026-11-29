@@ -282,8 +282,12 @@ namespace Comet.Client
         internal int ReadersFallback { get; private set; }
 
         protected override IValueProvider CreateMemberValueProvider(MemberInfo member)
+            => PrepareReader(member, NativeProvider(member));
+
+        protected IValueProvider NativeProvider(MemberInfo member) => base.CreateMemberValueProvider(member);
+
+        protected IValueProvider PrepareReader(MemberInfo member, IValueProvider fallback)
         {
-            var fallback = base.CreateMemberValueProvider(member);
             try
             {
                 if (member.DeclaringType == null || member.DeclaringType.ContainsGenericParameters)
@@ -384,17 +388,64 @@ namespace Comet.Client
             writer.WriteRawValue(json);
         }
 
+        // A typed writer reads members directly. Keep ordinary reflection available
+        // for explicit ValueProvider users without compiling a second getter per member.
+        private sealed class SnapshotMember : IValueProvider
+        {
+            internal readonly MemberInfo Member;
+            private readonly IValueProvider native;
+            internal SnapshotMember(MemberInfo member, IValueProvider native)
+            {
+                Member = member;
+                this.native = native;
+            }
+            public object? GetValue(object target) => Member is PropertyInfo property
+                ? property.GetValue(target) : ((FieldInfo)Member).GetValue(target);
+            public void SetValue(object target, object? value) => native.SetValue(target, value);
+        }
+
+        private static bool WriterCandidate(Type type) =>
+            type.Namespace == "Comet.Core" || (type.Name.Contains("AnonymousType")
+                && type.IsDefined(typeof(CompilerGeneratedAttribute), false));
+
+        protected override IValueProvider CreateMemberValueProvider(MemberInfo member) =>
+            member.DeclaringType is Type owner && WriterCandidate(owner)
+                ? new SnapshotMember(member, NativeProvider(member))
+                : base.CreateMemberValueProvider(member);
+
         protected override JsonObjectContract CreateObjectContract(Type type)
         {
             var contract = base.CreateObjectContract(type);
-            if (
-                type.Namespace != "Comet.Core"
-                && !(
-                    type.IsDefined(typeof(CompilerGeneratedAttribute), false)
-                    && type.Name.Contains("AnonymousType")
-                )
-            )
+            if (WriterCandidate(type) && TryPrepareWriter(type, contract))
                 return contract;
+
+            // Newtonsoft will read these itself. Prepare all fallback getters before
+            // entering a raid, including when a converter or policy rules out our writer.
+            foreach (var property in contract.Properties)
+                if (property.Readable && !property.Ignored && property.ValueProvider is SnapshotMember reader)
+                    property.ValueProvider = PrepareReader(reader.Member, reader);
+            return contract;
+        }
+
+        private static readonly MethodInfo StartObject = typeof(JsonWriter).GetMethod(nameof(JsonWriter.WriteStartObject), Type.EmptyTypes)!;
+        private static readonly MethodInfo EndObject = typeof(JsonWriter).GetMethod(nameof(JsonWriter.WriteEndObject), Type.EmptyTypes)!;
+        private static readonly MethodInfo PropertyName = typeof(JsonWriter).GetMethod(nameof(JsonWriter.WritePropertyName), new[] { typeof(string) })!;
+        private static readonly MethodInfo SerializeValue = typeof(JsonSerializer).GetMethod(nameof(JsonSerializer.Serialize), new[] { typeof(JsonWriter), typeof(object) })!;
+        private static readonly MethodInfo WriteSection = typeof(SnapshotDiagnosticResolver).GetMethod(nameof(WriteConfigSection))!;
+        private static readonly Dictionary<Type, MethodInfo> PrimitiveWrites = FindPrimitiveWrites();
+
+        private static Dictionary<Type, MethodInfo> FindPrimitiveWrites()
+        {
+            var writes = new Dictionary<Type, MethodInfo>();
+            foreach (var method in typeof(JsonWriter).GetMethods())
+                if (method.Name == nameof(JsonWriter.WriteValue) && method.GetParameters() is { Length: 1 } parameters
+                    && parameters[0].ParameterType != typeof(object))
+                    writes.Add(parameters[0].ParameterType, method);
+            return writes;
+        }
+
+        private bool TryPrepareWriter(Type type, JsonObjectContract contract)
+        {
             if (
                 contract.Converter != null
                 || contract.IsReference == true
@@ -402,17 +453,19 @@ namespace Comet.Client
                 || contract.OnSerializedCallbacks.Count != 0
                 || contract.ExtensionDataGetter != null
             )
-                return contract;
+                return false;
             try
             {
                 var writer = Expression.Parameter(typeof(JsonWriter), "writer");
                 var value = Expression.Parameter(typeof(object), "value");
                 var serializer = Expression.Parameter(typeof(JsonSerializer), "serializer");
+                var nullHandling = Expression.Property(serializer, nameof(JsonSerializer.NullValueHandling));
                 var target = Expression.Variable(type, "target");
+                var revision = type.IsDefined(typeof(CompilerGeneratedAttribute), false) ? type.GetProperty("configRevision") : null;
                 var body = new List<Expression>
                 {
                     Expression.Assign(target, Expression.Convert(value, type)),
-                    Expression.Call(writer, nameof(JsonWriter.WriteStartObject), Type.EmptyTypes),
+                    Expression.Call(writer, StartObject),
                 };
                 foreach (var property in contract.Properties)
                 {
@@ -433,110 +486,47 @@ namespace Comet.Client
                         || property.ItemReferenceLoopHandling.HasValue
                         || property.ItemTypeNameHandling.HasValue
                     )
-                        return contract;
-                    var member = Expression.PropertyOrField(target, property.UnderlyingName!);
-                    var write = typeof(JsonWriter).GetMethod(
-                        nameof(JsonWriter.WriteValue),
-                        new[] { member.Type }
-                    );
-                    // Typed primitive writes avoid boxing and repeated serializer property
-                    // dispatch. Nested objects/collections still use Newtonsoft's contracts.
-                    Expression writeValue =
-                        write != null
-                        && member.Type != typeof(object)
-                        && write.GetParameters()[0].ParameterType == member.Type
-                            ? Expression.Call(writer, write, member)
-                            : Expression.Call(
-                                serializer,
-                                nameof(JsonSerializer.Serialize),
-                                Type.EmptyTypes,
-                                writer,
-                                Expression.Convert(member, typeof(object))
-                            );
-                    Expression propertyWrite = Expression.Block(
-                        Expression.Call(
-                            writer,
-                            nameof(JsonWriter.WritePropertyName),
-                            Type.EmptyTypes,
-                            Expression.Constant(property.PropertyName)
-                        ),
-                        writeValue
-                    );
-                    if (!member.Type.IsValueType || Nullable.GetUnderlyingType(member.Type) != null)
-                    {
-                        // Read once even when filtering nulls; a getter must not be
-                        // executed twice by the snapshot writer.
-                        var memberValue = Expression.Variable(member.Type, "memberValue");
-                        Expression writeLocal =
-                            write != null
-                            && member.Type != typeof(object)
-                            && write.GetParameters()[0].ParameterType == member.Type
-                                ? Expression.Call(writer, write, memberValue)
-                                : Expression.Call(
-                                    serializer,
-                                    nameof(JsonSerializer.Serialize),
-                                    Type.EmptyTypes,
-                                    writer,
-                                    Expression.Convert(memberValue, typeof(object))
-                                );
-                        var revision = type.GetProperty("configRevision");
-                        if (revision?.PropertyType == typeof(long)
-                            && type.IsDefined(typeof(CompilerGeneratedAttribute), false)
-                            && property.PropertyName!.EndsWith("Config", StringComparison.Ordinal)
-                            && member.Type.Namespace == "Comet.Core" && member.Type.Name.EndsWith("Config", StringComparison.Ordinal))
-                            writeLocal = Expression.Call(typeof(SnapshotDiagnosticResolver), nameof(WriteConfigSection),
-                                Type.EmptyTypes, writer, Expression.Convert(memberValue, typeof(object)),
-                                Expression.Property(target, revision), serializer);
-                        propertyWrite = Expression.Block(
-                            new[] { memberValue },
-                            Expression.Assign(memberValue, member),
-                            Expression.IfThen(
-                                Expression.OrElse(
-                                    Expression.NotEqual(
-                                        Expression.Property(
-                                            serializer,
-                                            nameof(JsonSerializer.NullValueHandling)
-                                        ),
-                                        Expression.Constant(NullValueHandling.Ignore)
-                                    ),
-                                    Expression.NotEqual(
-                                        memberValue,
-                                        Expression.Constant(null, member.Type)
-                                    )
-                                ),
-                                Expression.Block(
-                                    Expression.Call(
-                                        writer,
-                                        nameof(JsonWriter.WritePropertyName),
-                                        Type.EmptyTypes,
-                                        Expression.Constant(property.PropertyName)
-                                    ),
-                                    writeLocal
-                                )
-                            )
-                        );
-                    }
-                    body.Add(propertyWrite);
+                        return false;
+                    var member = property.ValueProvider is SnapshotMember reader
+                        ? Expression.MakeMemberAccess(target, reader.Member)
+                        : Expression.PropertyOrField(target, property.UnderlyingName!);
+                    // Evaluate nullable/reference getters only once, even when omitting nulls.
+                    var local = !member.Type.IsValueType || Nullable.GetUnderlyingType(member.Type) != null
+                        ? Expression.Variable(member.Type, "memberValue") : null;
+                    Expression item = (Expression?)local ?? member;
+                    Expression writeValue;
+                    if (revision?.PropertyType == typeof(long) && local != null
+                        && property.PropertyName!.EndsWith("Config", StringComparison.Ordinal)
+                        && item.Type.Namespace == "Comet.Core" && item.Type.Name.EndsWith("Config", StringComparison.Ordinal))
+                        writeValue = Expression.Call(WriteSection, writer, Expression.Convert(item, typeof(object)),
+                            Expression.Property(target, revision), serializer);
+                    else if (PrimitiveWrites.TryGetValue(item.Type, out var write))
+                        writeValue = Expression.Call(writer, write, item);
+                    else
+                        writeValue = Expression.Call(serializer, SerializeValue, writer, Expression.Convert(item, typeof(object)));
+
+                    Expression emit = Expression.Block(
+                        Expression.Call(writer, PropertyName, Expression.Constant(property.PropertyName)), writeValue);
+                    if (local != null)
+                        emit = Expression.Block(new[] { local }, Expression.Assign(local, member),
+                            Expression.IfThen(Expression.OrElse(
+                                Expression.NotEqual(nullHandling, Expression.Constant(NullValueHandling.Ignore)),
+                                Expression.NotEqual(local, Expression.Constant(null, member.Type))), emit));
+                    body.Add(emit);
                 }
-                body.Add(
-                    Expression.Call(writer, nameof(JsonWriter.WriteEndObject), Type.EmptyTypes)
-                );
-                var writeObject = Expression
-                    .Lambda<Action<JsonWriter, object, JsonSerializer>>(
-                        Expression.Block(new[] { target }, body),
-                        writer,
-                        value,
-                        serializer
-                    )
-                    .Compile();
+                body.Add(Expression.Call(writer, EndObject));
+                var writeObject = Expression.Lambda<Action<JsonWriter, object, JsonSerializer>>(
+                    Expression.Block(new[] { target }, body), writer, value, serializer).Compile();
                 RuntimeHelpers.PrepareDelegate(writeObject);
                 contract.Converter = new PreparedObjectWriter(writeObject);
                 WritersPrepared++;
+                return true;
             }
             catch
-            { /* Unsupported shapes keep the ordinary serializer. */
+            {
+                // Unsupported shapes keep the ordinary serializer and its prepared readers.
+                return false;
             }
-            return contract;
         }
 
         private sealed class PreparedObjectWriter : JsonConverter

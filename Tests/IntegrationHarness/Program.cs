@@ -416,11 +416,10 @@ static class Audit
         }
         var warmup = client.GetType("Comet.Client.DiagnosticWarmup", true)!;
         var prepare = warmup.GetMethod("Prepare", BindingFlags.Static | BindingFlags.NonPublic)!;
-        var resolver = (Newtonsoft.Json.Serialization.IContractResolver)
-            Activator.CreateInstance(
-                client.GetType("Comet.Client.SnapshotDiagnosticResolver", true)!,
-                true
-            )!;
+        const BindingFlags internalStatic = BindingFlags.Static | BindingFlags.NonPublic;
+        var diagnostics = client.GetType("Comet.Client.Diagnostics", true)!;
+        var settings = (Newtonsoft.Json.JsonSerializerSettings)diagnostics.GetField("SnapshotJson", internalStatic)!.GetValue(null)!;
+        var resolver = settings.ContractResolver!;
         var report = prepare.Invoke(null, new object[] { client, resolver, false })!;
         object Read(string name) =>
             report
@@ -460,8 +459,17 @@ static class Audit
                     .GetType()
                     .GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!
                     .GetValue(resolver)!;
-        if (Readers("ReadersPrepared") < 100 || Readers("ReadersFallback") != 0)
-            throw new Exception("Client payload readers not prepared");
+        if (Readers("WritersPrepared") < 400 || Readers("ReadersPrepared") == 0 || Readers("ReadersFallback") != 0)
+            throw new Exception("Client typed writers or fallback readers not prepared");
+        var contractsBuilt = resolver.GetType().GetProperty("ContractsBuilt", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        (long, int, int) Totals() => ((long)contractsBuilt.GetValue(resolver)!, Readers("ReadersPrepared"), Readers("WritersPrepared"));
+        var beforeContact = Totals();
+        var action = client.GetType("Comet.Client.EssentialReplay", true)!.GetMethod("ActionEvent", internalStatic)!;
+        var json = (string)action.Invoke(null, new object[] { "raid", 1L, "M03", "performed", "CornerPeek", 10f, "p", "PMC", "b" })!;
+        var choice = new VisibleChoice { Decision = VisibleTactic.Shoot, Candidates = { new Candidate { Decision = "Shoot", Score = 1 } } };
+        var detailed = (string)diagnostics.GetMethod("Serialize", internalStatic)!.Invoke(null, new object[] { choice })!;
+        if (!json.Contains("\"decision\":\"CornerPeek\"") || !detailed.Contains("\"score\":1.0") || Totals() != beforeContact)
+            throw new Exception("First essential and detailed contact must reuse the pre-raid serializer metadata.");
         Console.WriteLine(
             $"Actual client diagnostic readers: {Readers("ReadersPrepared")} compiled, {Readers("ReadersFallback")} fallback; no payload getter executed."
         );

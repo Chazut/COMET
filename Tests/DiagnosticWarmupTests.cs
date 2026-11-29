@@ -279,6 +279,26 @@ internal static class DiagnosticWarmupTests
             "typed writer preserves complete configuration"
         );
         var fast = new SnapshotDiagnosticResolver();
+        var fastSettings = new JsonSerializerSettings { ContractResolver = fast };
+        int initialReaders = fast.ReadersPrepared;
+        var typedContract = (JsonObjectContract)fast.ResolveContract(typeof(Comet.Core.WriterFixture<decimal>));
+        Check(typedContract.Converter?.CanWrite == true && fast.ReadersPrepared == initialReaders,
+            "a typed writer needs no separate compiled getter per member");
+        var writable = new Comet.Core.WriterFixture<decimal> { Value = 7.5m };
+        var valueProperty = typedContract.Properties["value"]!;
+        Check(Equals(valueProperty.ValueProvider!.GetValue(writable), 7.5m),
+            "explicit member reads still work alongside the writer");
+        valueProperty.ValueProvider.SetValue(writable, 5m);
+        Check(JsonConvert.SerializeObject(writable, fastSettings) == "{\"value\":5.0}"
+            && JsonConvert.DeserializeObject<Comet.Core.WriterFixture<decimal>>("{\"value\":9}", fastSettings)!.Value == 9m,
+            "typed writing and native setters still agree");
+        var fallbackContract = (JsonObjectContract)fast.ResolveContract(typeof(Comet.Core.OptionalValueFixture));
+        Check(fallbackContract.Converter == null && fast.ReadersPrepared > initialReaders,
+            "conditional fields still prepare ordinary readers before the first event");
+        var afterPreparation = fast.ReadersPrepared;
+        Check(JsonConvert.SerializeObject(new Comet.Core.OptionalValueFixture(), fastSettings) == "{}"
+            && JsonConvert.SerializeObject(new Comet.Core.OptionalValueFixture { Value = "yes" }, fastSettings) == "{\"value\":\"yes\"}"
+            && fast.ReadersPrepared == afterPreparation, "first write respects fallback null handling");
         int gettersBefore = getterCalls;
         DiagnosticWarmup.Prepare(typeof(DiagnosticWarmupTests).Assembly, fast, false);
         Check(
@@ -468,6 +488,13 @@ internal static class DiagnosticWarmupTests
 
 namespace Comet.Core
 {
+    internal sealed class WriterFixture<T> { public T? Value { get; set; } }
+    internal sealed class OptionalValueFixture
+    {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? Value;
+    }
+
     internal sealed class SnapshotProbeConfig
     {
         internal int Reads;
