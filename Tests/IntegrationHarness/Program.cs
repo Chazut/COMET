@@ -238,7 +238,7 @@ static class Audit
                 h.Target.Contains("GlobalEventDispatcher.ThrowGrenade(")))
             throw new Exception("First native grenade broadcast is not intercepted before delivery.");
         foreach (var (callback, getter) in new[] { ("OwnGrenadeUpdate", "get_NeedsCleanup"),
-                     ("CompatibleBullets", "get_ChamberAmmoCount") })
+                     ("CompatibleBullets", "get_ChamberAmmoCount"), ("KeepOffEmptyMain", "get_EquipmentSlot") })
         {
             var methods = Calls(plugin.GetMethod(callback, BindingFlags.NonPublic | BindingFlags.Static)!)
                 .Select(m => m.Name).ToList();

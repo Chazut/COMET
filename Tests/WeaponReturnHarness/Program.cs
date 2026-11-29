@@ -1,6 +1,8 @@
 using Comet.Client;
 using Comet.Core;
 using EFT;
+using EFT.InventoryLogic;
+using System.Diagnostics;
 using SAIN.Components;
 
 int checks = 0;
@@ -23,12 +25,63 @@ WeaponReturnGun Gun(string id, string slot, int loaded, int reserve = 0) =>
         Resource = reserve > 0 ? "magazine" : "none",
         Usable = true,
     };
-var p = new Plugin();
+if (args.Contains("--bench"))
+{
+    var benchBot = new BotComponent();
+    SAIN.SAINEnableClass.Bot = benchBot;
+    var native = new BotWeaponSelector { _owner = benchBot.BotOwner };
+    var plugin = new Plugin { Frame = new() { Main = Gun("main", "FirstPrimaryWeapon", 0) } };
+    const int iterations = 1_000_000;
+    foreach (var mix in new[] { 0, 10, 1 }) // main in hand always, 90% or never
+    {
+        int Run(int count)
+        {
+            int accepted = 0;
+            for (int i = 0; i < count; i++)
+            {
+                native.EquipmentSlot = mix != 0 && i % mix == 0
+                    ? EquipmentSlot.Holster : native._mainWeapon;
+                if (plugin.ManualUpdate(native)) accepted++;
+            }
+            return accepted;
+        }
+        Run(100_000);
+        SAIN.SAINEnableClass.Lookups = plugin.GunReads = 0;
+        var watch = Stopwatch.StartNew();
+        int results = Run(iterations);
+        watch.Stop();
+        Console.WriteLine(FormattableString.Invariant($"mix={mix} ms={watch.Elapsed.TotalMilliseconds:F3} allowed={results} lookups={SAIN.SAINEnableClass.Lookups} gunReads={plugin.GunReads}"));
+    }
+    return;
+}
+
 var b = new BotComponent();
 SAIN.SAINEnableClass.Bot = b;
 var selector = new BotWeaponSelector { _owner = b.BotOwner };
 b.BotOwner!.WeaponManager!.Selector = selector;
 
+var tester = new Plugin();
+SAIN.SAINEnableClass.Lookups = 0;
+Check(tester.ManualUpdate(selector) && tester.ManualUpdate(null!), "already-main and missing selectors pass through");
+Check(SAIN.SAINEnableClass.Lookups == 0 && tester.states.Count == 0, "idle selector does not look up or initialize a bot");
+selector.EquipmentSlot = EquipmentSlot.Holster;
+tester.Frame = new() { Main = Gun("empty", "FirstPrimaryWeapon", 0) };
+Check(!tester.ManualUpdate(selector) && tester.states.ContainsKey(b), "first off-main update initializes and rejects an empty main");
+tester.Frame.Main.Loaded = 1;
+Check(tester.ManualUpdate(selector), "freshly loaded main is eligible on the very next update");
+foreach (var mainSlot in new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon })
+foreach (var heldSlot in Enum.GetValues<EquipmentSlot>())
+foreach (var mainGun in new[] { Gun("", "", 0), Gun("main", "main", 0), Gun("main", "main", 1), Gun("main", "main", 0, 30) })
+{
+    selector._mainWeapon = mainSlot;
+    selector.EquipmentSlot = heldSlot;
+    tester.Frame = new() { Main = mainGun };
+    int oldReads = tester.GunReads;
+    bool available = mainGun.Id.Length == 0 || mainGun.Loaded > 0 || mainGun.Reloadable;
+    Check(tester.ManualUpdate(selector) == (heldSlot == mainSlot || available), "same native update decision");
+    Check(tester.GunReads - oldReads == (heldSlot == mainSlot ? 0 : 1), "inspect inventory only when off-main");
+}
+var p = new Plugin();
 // Raid regression: loaded Tavor in hand, preferred vz.58 empty with no reserve.
 var frame = new WeaponReturnFrame
 {

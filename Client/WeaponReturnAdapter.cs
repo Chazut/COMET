@@ -446,14 +446,14 @@ public sealed partial class Plugin
 
     private static bool KeepOffEmptyMain(BotWeaponSelector __instance)
     {
+        if (__instance is null || __instance.EquipmentSlot == __instance._mainWeapon)
+            return true;
         var p = Instance;
         if (
             p == null
             || !p.config!.WeaponReturn.Enabled
             || !p.WeaponReturnState(__instance, out var b, out var s)
         )
-            return true;
-        if (__instance.EquipmentSlot == __instance._mainWeapon)
             return true;
         using var resources = s.ReloadTiming.ReturnInventory.Begin();
         var g = p.ReadReturnGun(b, resources, __instance._mainWeapon);

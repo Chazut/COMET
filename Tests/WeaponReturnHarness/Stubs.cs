@@ -57,6 +57,7 @@ namespace EFT
         public bool IsWeaponReady = true,
             IsChanging,
             Accept = true;
+        public InventoryLogic.EquipmentSlot EquipmentSlot, _mainWeapon;
         public int Requests;
         public Action? OnRequest;
 
@@ -89,9 +90,11 @@ namespace SAIN
     public static class SAINEnableClass
     {
         public static BotComponent? Bot;
+        public static int Lookups;
 
         public static bool GetSAIN(string id, out BotComponent bot)
         {
+            Lookups++;
             bot = Bot!;
             return bot != null;
         }
@@ -112,9 +115,21 @@ namespace Comet.Client
         internal string Intent = "";
     }
 
+    internal sealed class ReturnInventoryRead : IDisposable
+    {
+        internal ReturnInventoryRead Begin() => this;
+        public void Dispose() { }
+    }
+
+    internal sealed class ReloadTimingRuntime
+    {
+        internal readonly ReturnInventoryRead ReturnInventory = new();
+    }
+
     internal sealed class BotState
     {
         internal readonly WeaponReturnRuntime WeaponReturn = new();
+        internal readonly ReloadTimingRuntime ReloadTiming = new();
 
         internal BotState(BotComponent b, CometConfig c, string session) { }
     }
@@ -172,6 +187,15 @@ namespace Comet.Client
         {
             Errors++;
         }
+
+        internal int GunReads;
+        private WeaponReturnGun ReadReturnGun(BotComponent b, ReturnInventoryRead resources, EFT.InventoryLogic.EquipmentSlot slot)
+        {
+            GunReads++;
+            return Frame!.Main;
+        }
+
+        internal bool ManualUpdate(EFT.BotWeaponSelector selector) => KeepOffEmptyMain(selector);
 
         internal bool Request(EFT.BotWeaponSelector selector, out bool result)
         {
