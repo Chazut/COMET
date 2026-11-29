@@ -188,6 +188,106 @@ void CheckFractures()
         C(T(p,b).Outcome == (mode == "persists" ? "fracture-persists" : "fracture-cleared"), "fracture result independent of HP gain");
     }
 }
+void CheckFirstAidRepeats()
+{
+    foreach (bool heavy in new[] { false, true })
+    {
+        var (p, b) = Setup();
+        b.EnemyController.KnownEnemies.Clear();
+        var health = b.Player.HealthController;
+        var part = EBodyPart.Chest;
+        foreach (var hp in health.Parts.Values) hp.Current = hp.Maximum;
+        var limb = health.Parts[part];
+        limb.Current -= 1;
+        IEffect bleed = heavy ? new Heavy(part) : new Light(part);
+        var effect = heavy ? EDamageEffectType.HeavyBleeding : EDamageEffectType.LightBleeding;
+        health.Effects.Add(bleed);
+        var kit = new MedKit { Id = "fast-partial-kit" };
+        kit.HealthEffectsComponent.DamageEffects[effect] = new() { Cost = 30 };
+        kit.MedKitComponent!.HpResource = 30;
+        b.Player.InventoryController.Items.Add(kit);
+        var dressing = new Meds { Id = "slower-dressing", MedKitComponent = null };
+        dressing.HealthEffectsComponent.DamageEffects[effect] = new() { Cost = 30 };
+        dressing.HealthEffectsComponent.Duration = 6;
+        b.Player.InventoryController.Items.Add(dressing);
+        var first = b.BotOwner.Medecine.FirstAid;
+        first.IsBleeding = true;
+        first.CurUsingMeds = kit;
+        first._bodyPartToHeal = part;
+        C(Plugin.NativeReady(first) && first.CurUsingMeds == dressing,
+            "SAIN chooses the dressing when restoring one HP would spend the bleed charge");
+        C(p.Supplies(b).Options.Single(o => o.Action == "FirstAid").Item == dressing.Id,
+            "COMET makes the same choice");
+        b.Player.InventoryController.Items.Remove(dressing);
+        C(p.Supplies(b).Options.Single(o => o.Action == "FirstAid").Item == kit.Id,
+            "the only nominally affordable kit remains available");
+        first.CurUsingMeds = kit;
+        kit.MedKitComponent.HpResource = 29;
+        C(!Plugin.NativeReady(first), "SAIN's stale bleed flag cannot authorize an undercharged kit for one HP");
+        health.Parts[EBodyPart.RightArm].Current = 40;
+        C(Plugin.NativeReady(first) && first._bodyPartToHeal == EBodyPart.RightArm,
+            "another genuinely injured limb stays eligible with that kit");
+        health.Parts[EBodyPart.RightArm].Current = 100;
+        first._bodyPartToHeal = part;
+        kit.MedKitComponent.HpResource = 31;
+        C(Plugin.NativeReady(first), "an exactly funded kit is accepted");
+        first.NativeReady = false;
+        C(!Plugin.NativeReady(first), "the native refusal is final");
+        first.NativeReady = true;
+        health.Pending.Add(bleed);
+        C(health.FindExistingEffect<IEffect>(part) != null && !p.Choose(b).result && !Plugin.NativeReady(first),
+            "an added but inactive bleed cannot justify a treatment for a scratch");
+        health.Pending.Clear();
+        Time.time++;
+        C(p.Choose(b).decision == ESelfActionType.FirstAid, "an active bleed immediately makes first aid eligible");
+        p.Start(b);
+        var hands = new Player.MedsController { Item = kit, _player = b.Player };
+        b.Player.HandsController = hands;
+        var op = new Player.MedsController.MedsInHandsOperation { _controller = hands };
+        op._bodyPartQueue.Enqueue(part);
+        C(first.Using && Plugin.Repeat(op, true), "active affordable bleeding still permits a repeat at near-full HP");
+        C(!Plugin.Repeat(op, false), "never override native completion");
+        health.Effects.Remove(bleed);
+        C(!Plugin.Repeat(op, true) && T(p,b).UnneededRepeatStopped == true, "one missing HP cannot restart the wrapping animation");
+        C(first.Using && first.Cancels == 0 && op._bodyPartQueue.Count == 1,
+            "the decision leaves the animation, queue and native completion callback alone");
+        health.Effects.Add(bleed);
+        C(Plugin.Repeat(op, true), "a fresh bleed is immediately treatable");
+        health.Effects.Clear();
+        limb.Current = 45;
+        C(Plugin.Repeat(op, true), "real injury on one limb allows another application");
+        health.Destroyed.Add(part);
+        C(!Plugin.Repeat(op, true), "first aid cannot restore HP to a destroyed part");
+        health.Effects.Add(bleed);
+        C(Plugin.Repeat(op, true), "a destroyed part can still be bandaged");
+        health.Destroyed.Clear();
+        health.Effects.Clear();
+        limb.Current = 100;
+        kit.HealthEffectsComponent.DamageEffects[EDamageEffectType.Fracture] = new();
+        health.Effects.Add(new Fracture(part));
+        C(Plugin.Repeat(op, true), "a treatable fracture at full HP is preserved");
+        health.Effects.Clear();
+        op._bodyPartQueue.Enqueue(EBodyPart.RightArm);
+        C(Plugin.Repeat(op, true), "a multi-part operation keeps its native continuation");
+        op._bodyPartQueue.Dequeue();
+        b.Player.IsAI = false;
+        C(Plugin.Repeat(op, true), "human healing is never changed");
+        b.Player.IsAI = true;
+        p.Authority = false;
+        C(Plugin.Repeat(op, true), "Fika observers leave the hands alone");
+        p.Authority = true;
+        p.config!.MedicalChoice.Enabled = false;
+        C(Plugin.Repeat(op, true), "disabled medical choice yields to the game");
+        p.config.MedicalChoice.Enabled = true;
+        first.Finish(improve: false);
+        p.Sample(b);
+        C(T(p,b).TargetHpBefore == 99 && T(p,b).TargetHpAfter == 100
+            && T(p,b).TargetBleedCleared == true, "trace distinguishes HP gain and hemostasis");
+        b.Player.HandsController = hands;
+        C(Plugin.Repeat(op, true), "surgery or another operation does not inherit a completed first-aid request");
+    }
+}
+CheckFirstAidRepeats();
 CheckFractures();
 bool originalBlock = Physics.Block;
 try

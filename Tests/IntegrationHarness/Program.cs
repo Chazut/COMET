@@ -101,6 +101,17 @@ static class Audit
         // Metadata preparation runs against the actual built client, without JITing Unity
         // callbacks on the .NET test host or executing any game action.
         var client = typeof(Comet.Client.Plugin).Assembly;
+        var medOperation = typeof(EFT.Player.MedsController.MedsInHandsOperation);
+        var onMedRemoved = Calls(medOperation.GetMethod("OnEffectRemoved")!).Select(m => m.Name).ToList();
+        int dequeue = onMedRemoved.IndexOf("NeedDequeue");
+        int repeat = onMedRemoved.IndexOf("HaveToContinue");
+        if (dequeue < 0 || repeat <= dequeue || onMedRemoved.IndexOf("GoNextBodyPart") <= repeat
+            || onMedRemoved.IndexOf("Finish") <= repeat
+            || probe.Hooks.Count(h => h.Kind == "postfix" && h.Callback == "CheckFirstAidRepeat"
+                && h.Target.EndsWith(".HaveToContinue()")) != 1
+            || probe.Hooks.Count(h => h.Kind == "transpiler" && h.Callback == "RouteNativeFirstAidCheck"
+                && h.Target.EndsWith(".DoFirstAid()")) != 1)
+            throw new Exception("First-aid repeats must return through EFT's normal completion path after each application.");
         var shootData = typeof(SAIN.SAINComponent.Classes.SAINShootData);
         const BindingFlags nativeInstance = BindingFlags.NonPublic | BindingFlags.Instance;
         var directAim = Calls(shootData.GetMethod("AimAndShootAtEnemy", nativeInstance)!).Select(m => m.Name).ToList();

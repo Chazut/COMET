@@ -85,9 +85,9 @@ namespace EFT
         public bool IsInInteractionStrictCheck() => Busy;
     }
 
-    public class MedHands : Hands, IMedsController { }
+    public class MedHands : Player.MedsController { }
 
-    public class Player
+    public partial class Player
     {
         public Vector3 Position;
         public bool IsAI = true;
@@ -140,6 +140,7 @@ namespace EFT
             GetPlayer = p;
             WeaponManager = new(p);
             Medecine = new(p, WeaponManager.Grenades);
+            Medecine.FirstAid._owner = this;
         }
     }
 
@@ -335,13 +336,14 @@ namespace EFT.InventoryLogic
         public EBodyPart? AllowedPart;
     }
 
-    public class MedKit : Meds { }
+    public class MedKit : Meds { public MedKit() => MedKitComponent!.HpResourceRate = 50; }
 
     public class Stimulator : Meds { }
 
     public class MedKitComponent
     {
         public float HpResource = 100;
+        public float HpResourceRate;
     }
 
     public class Spec
@@ -456,6 +458,7 @@ public class NativeMed(Player p)
 
 public class BotFirstAid(Player p, Grenades grenades) : NativeMed(p)
 {
+    public BotOwner _owner = null!;
     public bool IsBleeding;
 
     public bool Have2Do => Using || CurUsingMeds != null && CanUseByTime()
@@ -803,6 +806,7 @@ namespace Comet.Client
 
     internal class BotState
     {
+        public readonly ReplayGestures Gestures = new();
         public PostCombatRuntime PostCombat = new();
         public MedicalRuntime Medical = new();
         public string ProfileId = "pmc",

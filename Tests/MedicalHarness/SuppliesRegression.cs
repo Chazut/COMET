@@ -7,6 +7,14 @@ namespace Comet.Client;
 
 public sealed partial class Plugin
 {
+    internal static bool Repeat(Player.MedsController.MedsInHandsOperation op, bool native)
+    {
+        CheckFirstAidRepeat(op, ref native);
+        return native;
+    }
+
+    internal static bool NativeReady(BotFirstAid first) => NativeFirstAidReady(first);
+
     internal MedicalFrame Supplies(BotComponent bot)
     {
         if (!states.TryGetValue(bot, out var state))

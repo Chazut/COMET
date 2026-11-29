@@ -14,6 +14,29 @@ The host remains official SAIN 4.5.1; the fork DLL is not distributed or install
 
 ## Behavioral changes
 
+### Repeated first aid on a nearly healthy PMC
+
+A 1.2.0 player report described continuous wrapping. A separate November 26
+capture shows PenOkOh completing three applications of the same kit to a
+bleeding chest. HP increased but the target bleed was still reported at all
+three completions. The SAIN health tag in the trace is not an exact HP reading.
+
+Official SAIN 4.5.1 and the fork call EFT first aid after its readiness check.
+EFT can declare a kit ready for bleeding based on its template alone. Also,
+after an application, the hands controller can repeat the same queued limb
+while the item remains applicable, even for one missing HP. H01 now checks
+active, affordable effects and the configured limb injury threshold at that
+boundary. EFT finishes the current animation and runs its normal callbacks.
+A newly active bleed or another injured limb can be treated immediately when
+the native timer allows. Surgery, stims, human hands and multi-part queues
+retain their native behavior.
+
+When two kits can nominally stop a bleed, selection accounts for HP the kit
+can spend before EFT charges for hemostasis. SAIN's execution also reselects
+a carried first-aid item if its native bleed choice cannot cover the cost.
+Extended H01 traces distinguish target HP before/after, bleed clearance and
+a skipped automatic repeat. The original reporter's raid was not captured.
+
 ### AI footstep range by gait
 
 On Factory, the same PMC with a headset received a sprint with volume 0.475 and

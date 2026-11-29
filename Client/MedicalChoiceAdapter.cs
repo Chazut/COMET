@@ -9,6 +9,7 @@ using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using Newtonsoft.Json;
+using SAIN;
 using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Decision;
@@ -28,7 +29,8 @@ internal sealed class MedicalRuntime
     internal readonly List<Meds> Items = new();
     internal readonly Dictionary<string, (Meds item, EBodyPart part)> Chosen = new();
     internal readonly Dictionary<string, MedicalOption> Best = new();
-    internal readonly (double health, bool heavy, bool light, bool destroyed)[] Parts = new (
+    internal readonly (double health, double missingHp, bool heavy, bool light, bool destroyed)[] Parts = new (
+        double,
         double,
         bool,
         bool,
@@ -94,6 +96,14 @@ public sealed partial class Plugin
             AccessTools.Method(surgery, "checkDoSurgery"),
             prefix: new HarmonyMethod(typeof(Plugin), nameof(ExecuteSurgery))
         );
+        h.Patch(
+            AccessTools.Method(typeof(Player.MedsController.MedsInHandsOperation), "HaveToContinue"),
+            postfix: new HarmonyMethod(typeof(Plugin), nameof(CheckFirstAidRepeat))
+        );
+        h.Patch(
+            AccessTools.Method(typeof(SAINSelfActionClass), "DoFirstAid"),
+            transpiler: new HarmonyMethod(typeof(Plugin), nameof(RouteNativeFirstAidCheck))
+        );
         // Original Stop restores destroyed limbs for free. Suppress only for our native kit operations.
         h.Patch(
             AccessTools.Method(surgery, "Stop"),
@@ -155,7 +165,7 @@ public sealed partial class Plugin
             s.Medical.SurgeryOwned = false;
     }
 
-    private bool MedicalScope(BotComponent b) =>
+    private bool MedicalActorScope(BotComponent b) =>
         config?.Enabled == true
         && config.MedicalChoice.Enabled
         && world != null
@@ -165,8 +175,10 @@ public sealed partial class Plugin
         && b.BotActive
         && !b.IsDead
         && !b.GameEnding
-        && !Ghost(b.ProfileId)
-        && (b.SAINLayersActive || PostCombatMedicalScope(b));
+        && !Ghost(b.ProfileId);
+
+    private bool MedicalScope(BotComponent b) =>
+        MedicalActorScope(b) && (b.SAINLayersActive || PostCombatMedicalScope(b));
 
     private static ESelfActionType MedicalAction(string choice) =>
         choice == "FirstAid" ? ESelfActionType.FirstAid
@@ -284,8 +296,8 @@ public sealed partial class Plugin
             HasKnownEnemy = b.EnemyController.KnownEnemies.Count > 0,
             Personality = b.Info.Personality.ToString(),
             SinceHit = Math.Max(0, b.Medical.TimeSinceShot),
-            HeavyBleed = health.FindExistingEffect<IHeavyBleeding>() != null,
-            LightBleed = health.FindExistingEffect<ILightBleeding>() != null,
+            HeavyBleed = health.FindActiveEffect<IHeavyBleeding>() != null,
+            LightBleed = health.FindActiveEffect<ILightBleeding>() != null,
             Priority = MedicalPriority(b, s),
             Moving = b.Player.Velocity.magnitude > .35f || b.Player.IsSprintEnabled,
         };
@@ -382,7 +394,130 @@ public sealed partial class Plugin
 
     private static bool Treats(Meds item, EDamageEffectType effect) =>
         item.HealthEffectsComponent.DamageEffects.TryGetValue(effect, out var spec)
-        && (spec.Cost <= 0 || item.MedKitComponent?.HpResource >= spec.Cost);
+        && (item.MedKitComponent == null || item.MedKitComponent.HpResource >= spec.Cost);
+
+    // Match treatment to the limb, not the bot's overall health. CanApplyItem also
+    // accepts incidental HP loss or other item effects that did not prompt first aid.
+    private static bool CanRestoreHp(Meds item) => item.MedKitComponent?.HpResourceRate > 0;
+
+    // EFT spends the kit on HP during the animation, then pays the bleed cost at the end.
+    // Prefer a kit that can do both. The only available kit can still be used.
+    private static bool CoversBleedAfterHp(Meds item, EDamageEffectType effect, double missingHp)
+    {
+        var kit = item.MedKitComponent;
+        return kit == null || kit.HpResource - Math.Min(missingHp, Math.Max(0, kit.HpResourceRate))
+            >= item.HealthEffectsComponent.DamageEffects[effect].Cost;
+    }
+
+    private static bool NeedsHp(double fraction, EBodyPart part, double threshold) =>
+        fraction < 1 && (fraction < threshold
+            || (part == EBodyPart.Head || part == EBodyPart.Chest) && fraction <= .25);
+
+    private static bool FirstAidStillUseful(BotComponent b, Meds item, EBodyPart part)
+    {
+        var health = b.Player.HealthController;
+        if (CanRestoreHp(item) && !health.IsBodyPartDestroyed(part)
+            && NeedsHp(health.GetBodyPartHealth(part, false).Normalized, part,
+                b.BotOwner.Settings.FileSettings.Mind.PART_PERCENT_TO_HEAL))
+            return true;
+        return Treats(item, EDamageEffectType.HeavyBleeding) && health.FindActiveEffect<IHeavyBleeding>(part) != null
+            || Treats(item, EDamageEffectType.LightBleeding) && health.FindActiveEffect<ILightBleeding>(part) != null
+            || Treats(item, EDamageEffectType.Fracture) && health.FindActiveEffect<IFracture>(part) != null;
+    }
+
+    // EFT calls this after a complete application, immediately before another
+    // GoNextBodyPart or the normal Finish (including its callbacks).
+    private static void CheckFirstAidRepeat(Player.MedsController.MedsInHandsOperation __instance, ref bool __result)
+    {
+        if (!__result || __instance._bodyPartQueue.Count != 1) return;
+        var controller = __instance._controller;
+        var player = controller._player;
+        var p = Instance;
+        if (p == null || player == null || !player.IsAI || player.HandsController != controller
+            || controller.Item is not Meds item || item is Stimulator
+            || !SAINEnableClass.GetSAIN(player.ProfileId, out var bot) || bot == null || !p.MedicalActorScope(bot)
+            || bot.BotOwner.Medecine.FirstAid.Using != true)
+            return;
+        var part = __instance._bodyPartQueue.Peek();
+        if (part == EBodyPart.Common || FirstAidStillUseful(bot, item, part)) return;
+        __result = false;
+        if (p.states.TryGetValue(bot, out var state) && state.Medical.Policy.Active
+            && state.Medical.Policy.Trace is { Choice: "FirstAid" } trace && state.Medical.Part == part
+            && state.Medical.Item?.TryGetTarget(out var selected) == true && ReferenceEquals(selected, item))
+            trace.UnneededRepeatStopped = true;
+    }
+
+    // EFT's bleeding readiness checks the template, not the kit's remaining
+    // charge. Its subsequent TryApply bypasses CanApplyItem when IsBleeding.
+    private static IEnumerable<CodeInstruction> RouteNativeFirstAidCheck(IEnumerable<CodeInstruction> instructions)
+    {
+        var original = AccessTools.Method(typeof(BotFirstAid), nameof(BotFirstAid.ShallStartUse));
+        var replacement = AccessTools.Method(typeof(Plugin), nameof(NativeFirstAidReady));
+        int matches = 0;
+        foreach (var i in instructions)
+        {
+            if (i.Calls(original))
+            {
+                matches++;
+                yield return new CodeInstruction(i) { opcode = OpCodes.Call, operand = replacement };
+            }
+            else yield return i;
+        }
+        if (matches != 1) throw new InvalidOperationException("H01 expected one SAIN first-aid readiness check");
+    }
+
+    private static bool NativeFirstAidReady(BotFirstAid first)
+    {
+        if (!first.ShallStartUse()) return false;
+        if (!first.IsBleeding || first._bodyPartToHeal is not EBodyPart part || first.CurUsingMeds is not Meds item)
+            return true;
+        var p = Instance;
+        if (p == null || !SAINEnableClass.GetSAIN(first._owner.ProfileId, out var bot)
+            || bot == null || !p.MedicalActorScope(bot))
+            return true;
+        try { return p.CheckNativeBleedKit(bot, first, item, part); }
+        catch (Exception ex)
+        {
+            if (p.states.TryGetValue(bot, out var state)) p.MedicalError(state, ex);
+            return true;
+        }
+    }
+
+    private bool CheckNativeBleedKit(BotComponent bot, BotFirstAid first, Meds item, EBodyPart part)
+    {
+        var health = bot.Player.HealthController;
+        bool heavy = health.FindActiveEffect<IHeavyBleeding>(part) != null;
+        bool light = health.FindActiveEffect<ILightBleeding>(part) != null;
+        var effect = heavy ? EDamageEffectType.HeavyBleeding : EDamageEffectType.LightBleeding;
+        if ((heavy || light) && Treats(item, effect) && MedicalUsable(bot, item, part))
+        {
+            var hp = health.GetBodyPartHealth(part, false);
+            if (CoversBleedAfterHp(item, effect, health.IsBodyPartDestroyed(part) ? 0 : hp.Maximum - hp.Current))
+                return true;
+        }
+        // A different kit, another wounded limb, or a fracture may still need first aid.
+        if (!states.TryGetValue(bot, out var s))
+        {
+            if (states.Count >= 512) return true;
+            states.Add(bot, s = new BotState(bot, config!, session));
+        }
+        if (s.Medical.Fault) return true;
+        var r = s.Medical;
+        try
+        {
+            MedicalSupplies(bot, s, new MedicalFrame(), r.Chosen, firstAidOnly: true);
+            if (!r.Chosen.TryGetValue("FirstAid", out var choice)) return false;
+            first.CurUsingMeds = choice.item;
+            first._bodyPartToHeal = choice.part;
+            return true;
+        }
+        finally
+        {
+            r.Items.Clear();
+            r.Chosen.Clear();
+            r.Best.Clear();
+        }
+    }
 
     private static bool UsefulStim(Meds item, bool bleeding)
     {
@@ -404,7 +539,8 @@ public sealed partial class Plugin
         BotComponent b,
         BotState s,
         MedicalFrame f,
-        Dictionary<string, (Meds item, EBodyPart part)> chosen
+        Dictionary<string, (Meds item, EBodyPart part)> chosen,
+        bool firstAidOnly = false
     )
     {
         var med = b.BotOwner.Medecine;
@@ -417,6 +553,7 @@ public sealed partial class Plugin
         best.Clear();
         chosen.Clear();
         f.Meds = r.Items.Count;
+        bool bestBleedFunded = false;
         bool? surgeryAllowed = null;
         int? fracturedParts = null;
         // All candidates in this synchronous evaluation use the same body state.
@@ -425,17 +562,18 @@ public sealed partial class Plugin
         {
             var part = medicalParts[i];
             var health = b.Player.HealthController;
+            var hp = health.GetBodyPartHealth(part, false);
             r.Parts[i] = (
-                health.GetBodyPartHealth(part, false).Normalized,
-                health.FindExistingEffect<IHeavyBleeding>(part) != null,
-                health.FindExistingEffect<ILightBleeding>(part) != null,
+                hp.Normalized, hp.Maximum - hp.Current,
+                health.FindActiveEffect<IHeavyBleeding>(part) != null,
+                health.FindActiveEffect<ILightBleeding>(part) != null,
                 health.IsBodyPartDestroyed(part)
             );
         }
         foreach (var item in r.Items)
         {
             var slot = LoadoutAdapter.RootSlot(item, b.Player.Inventory.Equipment);
-            if (slot == null)
+            if (slot == null || firstAidOnly && item is Stimulator)
                 continue;
             bool splints = item is not Stimulator && Treats(item, EDamageEffectType.Fracture);
             if (splints && !fracturedParts.HasValue)
@@ -448,7 +586,7 @@ public sealed partial class Plugin
                 }
                 fracturedParts = mask;
             }
-            bool healsHp = item is MedKit && item.MedKitComponent != null;
+            bool healsHp = CanRestoreHp(item);
             for (int i = 0; i < medicalParts.Length; i++)
             {
                 var part = medicalParts[i];
@@ -480,7 +618,7 @@ public sealed partial class Plugin
                 else
                 {
                     // Some kits support both surgery and bleeding treatment.
-                    if (destroyed && part != EBodyPart.Head && part != EBodyPart.Chest
+                    if (!firstAidOnly && destroyed && part != EBodyPart.Head && part != EBodyPart.Chest
                         && Treats(item, EDamageEffectType.DestroyedPart)
                         && Time.time >= med.SurgicalKit._nextPosibleUseTime
                         && (!b.BotOwner.Settings.FileSettings.Mind.SURGE_KIT_ONLY_SAFE_CONTAINER
@@ -522,7 +660,7 @@ public sealed partial class Plugin
                     }
                     // EFT can stop bleeding on a blacked limb, but only surgery can restore it.
                     else if (
-                        healsHp && !destroyed && body.health < b.BotOwner.Settings.FileSettings.Mind.PART_PERCENT_TO_HEAL
+                        healsHp && !destroyed && NeedsHp(body.health, part, b.BotOwner.Settings.FileSettings.Mind.PART_PERCENT_TO_HEAL)
                     )
                     {
                         need = "injury";
@@ -532,7 +670,7 @@ public sealed partial class Plugin
                         continue;
                     action = "FirstAid";
                 }
-                Consider(item, part, action, need, rank);
+                Consider(item, part, action, need, rank, destroyed ? 0 : body.missingHp);
             }
         }
         if (surgeryAllowed.HasValue)
@@ -542,7 +680,7 @@ public sealed partial class Plugin
                 best.TryGetValue(action, out var o) ? o : new MedicalOption { Action = action }
             );
 
-        void Consider(Meds item, EBodyPart part, string action, string need, int rank)
+        void Consider(Meds item, EBodyPart part, string action, string need, int rank, double missingHp = 0)
         {
             double resource = item.MedKitComponent?.HpResource ?? 1;
             if (
@@ -554,12 +692,16 @@ public sealed partial class Plugin
             )
                 return;
             double duration = item.HealthEffectsComponent.UseTimeFor(part);
+            bool funded = need == "heavy-bleed" ? CoversBleedAfterHp(item, EDamageEffectType.HeavyBleeding, missingHp)
+                : need == "light-bleed" && CoversBleedAfterHp(item, EDamageEffectType.LightBleeding, missingHp);
             if (
                 !best.TryGetValue(action, out var old)
                 || rank > old.Score
-                || rank == old.Score && duration < old.Duration
+                || rank == old.Score && (action == "FirstAid" && funded != bestBleedFunded
+                    ? funded : duration < old.Duration)
             )
             {
+                if (action == "FirstAid") bestBleedFunded = funded;
                 best[action] = new MedicalOption
                 {
                     Action = action,
@@ -753,18 +895,19 @@ public sealed partial class Plugin
 
         var health = b.Player.HealthController;
         bool stillNeeded =
-            t.Need == "heavy-bleed" ? health.FindExistingEffect<IHeavyBleeding>(r.Part) != null
-            : t.Need == "light-bleed" ? health.FindExistingEffect<ILightBleeding>(r.Part) != null
+            t.Need == "heavy-bleed" ? health.FindActiveEffect<IHeavyBleeding>(r.Part) != null
+            : t.Need == "light-bleed" ? health.FindActiveEffect<ILightBleeding>(r.Part) != null
             : t.Need == "fracture" ? health.FindActiveEffect<IFracture>(r.Part) != null
             : t.Choice == "Surgery" ? health.IsBodyPartDestroyed(r.Part)
             : t.Choice == "Stims"
                 ? UsefulStim(
                     item,
-                    health.FindExistingEffect<IHeavyBleeding>() != null
-                        || health.FindExistingEffect<ILightBleeding>() != null
+                    health.FindActiveEffect<IHeavyBleeding>() != null
+                        || health.FindActiveEffect<ILightBleeding>() != null
                 )
-            : !health.IsBodyPartDestroyed(r.Part)
-                && health.GetBodyPartHealth(r.Part, false).Normalized < b.BotOwner.Settings.FileSettings.Mind.PART_PERCENT_TO_HEAL;
+            : CanRestoreHp(item) && !health.IsBodyPartDestroyed(r.Part)
+                && NeedsHp(health.GetBodyPartHealth(r.Part, false).Normalized, r.Part,
+                    b.BotOwner.Settings.FileSettings.Mind.PART_PERCENT_TO_HEAL);
         if (!stillNeeded)
         {
             EndMedical(s, "medical-need-resolved");
@@ -776,7 +919,7 @@ public sealed partial class Plugin
             EndMedical(s, priority.Length > 0 ? priority : "medical-external-surgery");
             return;
         }
-        if (!t.Urgent && MedicalChoice.IsUrgent(health.FindExistingEffect<IHeavyBleeding>() != null,
+        if (!t.Urgent && MedicalChoice.IsUrgent(health.FindActiveEffect<IHeavyBleeding>() != null,
             VitalInjury(b), MedicalHealth(b)))
         {
             EndMedical(s, "medical-new-urgent-need");
@@ -828,6 +971,7 @@ public sealed partial class Plugin
             return;
         }
         r.BeforeHealth = b.Player.HealthController.GetBodyPartHealth(r.Part, false).Current;
+        t.TargetHpBefore = r.BeforeHealth;
         r.BeforeDestroyed = b.Player.HealthController.IsBodyPartDestroyed(r.Part);
         t.TargetDestroyedAtStart = r.BeforeDestroyed;
         r.BeforeResource = item.MedKitComponent?.HpResource ?? 0;
@@ -917,12 +1061,13 @@ public sealed partial class Plugin
             var health = b.Player.HealthController;
             t.TargetBleedCleared = t.Need switch
             {
-                "heavy-bleed" => health.FindExistingEffect<IHeavyBleeding>(r.Part) == null,
-                "light-bleed" => health.FindExistingEffect<ILightBleeding>(r.Part) == null,
+                "heavy-bleed" => health.FindActiveEffect<IHeavyBleeding>(r.Part) == null,
+                "light-bleed" => health.FindActiveEffect<ILightBleeding>(r.Part) == null,
                 _ => null,
             };
+            t.TargetHpAfter = health.GetBodyPartHealth(r.Part, false).Current;
             bool improved = t.TargetBleedCleared == true
-                || health.GetBodyPartHealth(r.Part, false).Current > r.BeforeHealth
+                || t.TargetHpAfter > r.BeforeHealth
                 || r.BeforeDestroyed && !health.IsBodyPartDestroyed(r.Part);
             var outcome =
                 t.Need == "fracture" ? (health.FindActiveEffect<IFracture>(r.Part) == null ? "fracture-cleared" : "fracture-persists")

@@ -118,6 +118,9 @@ public sealed class MedicalTrace
     public double SinceHit { get; set; }
     public bool Started { get; set; }
     public bool? TargetDestroyedAtStart { get; set; }
+    public double? TargetHpBefore { get; set; }
+    public double? TargetHpAfter { get; set; }
+    public bool? UnneededRepeatStopped { get; set; }
     public bool? TargetBleedCleared { get; set; }
     public string? StartCover { get; set; }
     public string? SurgeryAtSelection { get; set; }

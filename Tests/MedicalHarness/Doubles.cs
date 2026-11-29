@@ -72,10 +72,11 @@ namespace EFT
         public bool IsInInteractionStrictCheck() => Busy;
     }
 
-    public class MedHands : Hands, IMedsController { }
+    public class MedHands : Player.MedsController { }
 
-    public class Player
+    public partial class Player
     {
+        public bool IsAI = true;
         public Movement MovementContext = new();
 
         public class FirearmController : Hands
@@ -108,6 +109,7 @@ namespace EFT
 
     public class BotOwner
     {
+        public string ProfileId = "pmc";
         public BotMedecine Medecine;
         public Player GetPlayer;
         public bool IsDead;
@@ -119,6 +121,7 @@ namespace EFT
         {
             GetPlayer = p;
             Medecine = new(p, WeaponManager.Grenades);
+            Medecine.FirstAid._owner = this;
         }
     }
 
@@ -226,6 +229,7 @@ namespace EFT.HealthSystem
         public Dictionary<EBodyPart, ValueStruct> Parts = Enum.GetValues<EBodyPart>()
             .ToDictionary(x => x, x => new ValueStruct());
         public List<IEffect> Effects = new();
+        public HashSet<IEffect> Pending = new();
         public HashSet<EBodyPart> Destroyed = new();
         public int Restores;
         public int HealthReads,
@@ -240,10 +244,11 @@ namespace EFT.HealthSystem
         public IEnumerable<T> FindActiveEffects<T>() where T : class
         {
             EffectReads++;
-            return Effects.OfType<T>();
+            return Effects.Where(e => !Pending.Contains(e)).OfType<T>();
         }
 
-        public T? FindActiveEffect<T>(EBodyPart p) where T : class => FindExistingEffect<T>(p);
+        public T? FindActiveEffect<T>(EBodyPart p = EBodyPart.Common) where T : class =>
+            FindActiveEffects<T>().FirstOrDefault(e => p == EBodyPart.Common || ((IEffect)e).BodyPart == p);
 
         public T? FindExistingEffect<T>(EBodyPart p = EBodyPart.Common)
             where T : class
@@ -295,13 +300,14 @@ namespace EFT.InventoryLogic
         public EBodyPart? AllowedPart;
     }
 
-    public class MedKit : Meds { }
+    public class MedKit : Meds { public MedKit() => MedKitComponent!.HpResourceRate = 50; }
 
     public class Stimulator : Meds { }
 
     public class MedKitComponent
     {
         public float HpResource = 100;
+        public float HpResourceRate;
     }
 
     public class Spec
@@ -416,7 +422,10 @@ public class NativeMed(Player p)
 
 public class BotFirstAid(Player p) : NativeMed(p)
 {
+    public BotOwner _owner = null!;
     public bool IsBleeding;
+    public bool NativeReady = true;
+    public bool ShallStartUse() => NativeReady;
 
     public bool CanUseByTime() => Time.time >= _nextPosibleUseTime;
 
@@ -499,6 +508,7 @@ namespace SAIN.Components
         public BotComponent()
         {
             BotOwner = new(Player);
+            SAIN.SAINEnableClass.Bots[ProfileId] = this;
         }
     }
 
@@ -633,15 +643,6 @@ namespace Comet.Client
     }
 
     // This harness runs without a replay subscriber. ReplayGestureTests exercise recorded outcomes.
-    internal sealed class ReplayGestures
-    {
-        public string? Treatment;
-        public static string? TreatmentInProgress(MedicalTrace trace) => throw Unexpected();
-        public string? Observe(MedicalTrace trace) => throw Unexpected();
-        public string? Observe(SurgeryInterruptionTrace trace) => throw Unexpected();
-        internal static Exception Unexpected() => new InvalidOperationException("Replay work without a subscriber");
-    }
-
     internal class BotState
     {
         public readonly ReplayGestures Gestures = new();
@@ -739,10 +740,6 @@ namespace Comet.Client
         internal Budget doorBudget = new();
         internal System.Diagnostics.Stopwatch doorClock = new();
         internal Diagnostic? diagnostics = new();
-
-        private static bool RecordingGestures => false;
-        private void PublishGesture(BotState bot, string feature, string decision) => throw ReplayGestures.Unexpected();
-        private void ReplayActivity(BotState bot, string feature, ref string? active, string? next) => throw ReplayGestures.Unexpected();
 
         private static bool WeaponHandsReady(BotComponent b, Player.FirearmController? firearm) =>
             firearm?.Ready == true;
@@ -905,5 +902,14 @@ namespace UnityEngine
     public class Collider
     {
         public GameObject gameObject = new();
+    }
+}
+
+namespace SAIN
+{
+    public static class SAINEnableClass
+    {
+        public static Dictionary<string, BotComponent> Bots = new();
+        public static bool GetSAIN(string id, out BotComponent? bot) => Bots.TryGetValue(id, out bot);
     }
 }
