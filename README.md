@@ -21,7 +21,7 @@ These tactics apply to **PMCs and AI player scavs**, including fights between bo
 
 **Combat decisions**
 
-- A Rat carrying valuables can let an unaware scav pass. A wounded bot or one heading for extraction can break contact and move to cover. Each bot rolls once per encounter and can return fire immediately under pressure. **Combat decisions > Avoiding a fight** sets the chance multiplier and the cargo value threshold (250,000 RUB by default).
+- A Rat carrying valuables can let an unaware scav pass. A wounded bot or one heading for extraction can break contact and move to cover. Each bot rolls once per encounter and can return fire immediately under pressure. By default, cargo becomes valuable at 250,000 RUB for Timmy, 500,000 for Rat, Coward or Snapping Turtle, 750,000 for Normal, 1.25 million for Chad or Wreckless and 2 million for GigaChad. Adjust the base amount or the chance multiplier under **Combat decisions > Avoiding a fight**.
 
 - PMCs choose whether to shoot, push, flank, hold, throw a grenade, search or fall back. Their SAIN personality, weapon, ammo, injuries and nearby allies all weigh in.
 - They prioritize known threats, remember gear they've seen and listen for openings such as a reload or a heal. A boss, guard or faction soldier can mean backup, especially early in the raid.

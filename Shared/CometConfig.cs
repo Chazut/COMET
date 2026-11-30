@@ -562,6 +562,19 @@ public sealed class ConflictAvoidanceConfig
     public int ValuableLoot { get; set; } = 250000;
     public double ChanceScale { get; set; } = 1;
 
+    public int CargoThreshold(string personality)
+    {
+        int multiplier = personality switch
+        {
+            "Timmy" => 1,
+            "Rat" or "Coward" or "SnappingTurtle" => 2,
+            "Chad" or "Wreckless" => 5,
+            "GigaChad" => 8,
+            _ => 3
+        };
+        return ValuableLoot * multiplier;
+    }
+
     public void Validate()
     {
         CometConfig.Range(ValuableLoot, 1, 10000000, nameof(ValuableLoot));

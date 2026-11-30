@@ -648,8 +648,8 @@
       "Label": "Allow conflict avoidance", "Section": "ConflictAvoidance"
     },
     "ConflictAvoidance.ValuableLoot": {
-      "Label": "Valuable cargo threshold", "Section": "ConflictAvoidance", "Min": 1, "Max": 10000000, "Unit": "RUB",
-      "Help": "Combined handbook value of items stored in the backpack, rig grids and pockets. The worn containers themselves are excluded."
+      "Label": "Base cargo threshold (Timmy)", "Section": "ConflictAvoidance", "Min": 1, "Max": 10000000, "Unit": "RUB",
+      "Help": "Timmy uses this amount. Rat, Coward and Snapping Turtle use 2x, Normal and unknown personalities 3x, Chad and Wreckless 5x, and GigaChad 8x. COMET counts the handbook value of items inside the backpack, rig and pockets."
     },
     "ConflictAvoidance.ChanceScale": {
       "Label": "Avoidance chance multiplier", "Section": "ConflictAvoidance", "Min": 0, "Max": 2, "Unit": "x",

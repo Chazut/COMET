@@ -12,6 +12,20 @@ internal static class ConflictAvoidanceTests
         }
         var c = new ConflictAvoidanceConfig();
         Check(c.Enabled && c.ValuableLoot == 250000 && c.ChanceScale == 1, "defaults");
+        foreach (var (personality, threshold) in new[]
+        {
+            ("Timmy", 250_000), ("Coward", 500_000), ("Rat", 500_000),
+            ("SnappingTurtle", 500_000), ("Normal", 750_000), ("Unknown", 750_000),
+            ("Chad", 1_250_000), ("Wreckless", 1_250_000), ("GigaChad", 2_000_000)
+        })
+            Check(c.CargoThreshold(personality) == threshold, personality + " cargo threshold");
+        var saved = System.Text.Json.JsonSerializer.Deserialize<ConflictAvoidanceConfig>(
+            """{"ValuableLoot":400000,"Enabled":true,"ChanceScale":0.5}""")!;
+        saved.Validate();
+        Check(saved.CargoThreshold("Rat") == 800_000 && saved.CargoThreshold("Chad") == 2_000_000
+            && saved.ChanceScale == .5, "custom base in an existing preset");
+        c.ValuableLoot = 10_000_000;
+        Check(c.CargoThreshold("GigaChad") == 80_000_000, "maximum configured base");
         double Chance(string p, bool cargo=false, bool extract=false, bool hurt=false, bool scav=false, double scale=1) =>
             ConflictEncounter.Chance(p,cargo,extract,hurt,scav,scale);
         Check(Chance("Normal") == 0 && Chance("Rat") == 0, "no motive");

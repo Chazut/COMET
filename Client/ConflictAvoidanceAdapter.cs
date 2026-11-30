@@ -38,7 +38,7 @@ public sealed partial class Plugin
 
     private bool CarriesValuableLoot(BotComponent bot, BotState s, int threshold, float now)
     {
-        if (now < s.CargoSampleUntil) return s.ValuableCargo;
+        if (now < s.CargoSampleUntil && s.CargoSampleThreshold == threshold) return s.ValuableCargo;
         var handbook = Singleton<Handbook>.Instance;
         var equipment = bot.Player.Inventory?.Equipment;
         if (handbook == null || equipment == null) return false;
@@ -60,6 +60,7 @@ public sealed partial class Plugin
         }
         finally { avoidanceCargo.Clear(); }
         s.CargoSampleUntil = now + 5;
+        s.CargoSampleThreshold = threshold;
         return s.ValuableCargo = total >= threshold;
     }
 
@@ -104,12 +105,15 @@ public sealed partial class Plugin
             || now - e.EnemyInfo.PersonalLastShootTime > 60))
         {
             bool leaving = AvoidanceExtraction(b);
-            bool valuable = CarriesValuableLoot(b, s, c.ValuableLoot, now);
+            int threshold = c.CargoThreshold(situation.Personality);
+            bool valuable = CarriesValuableLoot(b, s, threshold, now);
             bool scav = !looking && situation.RecognizedEnemy.Role == ContactRole.Scav;
             double chance = ConflictEncounter.Chance(situation.Personality, valuable, leaving, situation.Hurt, scav, c.ChanceScale);
             if (chance > 0)
                 choice.Start(now, chance, UnityEngine.Random.value, looking,
                     (leaving || situation.Hurt) && b.Cover.CoverInUse?.BotInThisCover != true, cover);
+            if (!config.QuietLogging)
+                Logger.LogDebug($"A14 {b.ProfileId} vs {e.EnemyProfileId} personality={situation.Personality} cargoThreshold={threshold} valuable={valuable} chance={chance:F2} action={choice.Action}");
             reason = leaving ? "extracting" : valuable ? "valuable-cargo" : situation.Hurt ? "wounded" : "unaware-scav";
         }
         if (!choice.Continue(now, danger, looking, cover))

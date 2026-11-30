@@ -1976,6 +1976,7 @@ internal sealed class BotState
 {
     internal Enemy? AvoidedEnemy;
     internal float CargoSampleUntil;
+    internal int CargoSampleThreshold;
     internal bool ValuableCargo;
     internal ReplayGestures Gestures;
     internal float ReplayHitCoverUntil;
