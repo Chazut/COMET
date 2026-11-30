@@ -270,8 +270,9 @@ public sealed partial class Plugin
         {
             var f = CaptureOutcome(b, s);
             var options = s.Outcomes.Options;
+            bool hasHistory = s.Outcomes.Memory.HistoryCount > 0;
             for (int i = 0; i < OutcomeActions.Length; i++)
-                options[i] = (OutcomeActions[i], OutcomeDestination(b, s, OutcomeActions[i]));
+                options[i] = (OutcomeActions[i], hasHistory ? OutcomeDestination(b, s, OutcomeActions[i]) : null);
             return s.Outcomes.Memory.Review(f, options, config!.Outcomes);
         }
         catch (Exception ex)

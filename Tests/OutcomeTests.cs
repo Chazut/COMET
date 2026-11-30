@@ -329,6 +329,11 @@ internal static class OutcomeTests
             .Select(x => (x, (DoorPoint?)new DoorPoint(2, 0, 0)))
             .ToArray();
         var reviewFrame = F(20);
+        var noDestinations = options.Select(o => (o.Item1, (DoorPoint?)null)).ToArray();
+        Check(perfIdle.HistoryCount == 0 &&
+            Newtonsoft.Json.JsonConvert.SerializeObject(perfIdle.Review(reviewFrame, options, c)) ==
+            Newtonsoft.Json.JsonConvert.SerializeObject(perfIdle.Review(reviewFrame, noDestinations, c)),
+            "first contact preserves all seven outcome effects without reading native destinations");
         for (int i = 0; i < 100; i++)
             perfIdle.Review(reviewFrame, options, c);
         allocated = GC.GetAllocatedBytesForCurrentThread();

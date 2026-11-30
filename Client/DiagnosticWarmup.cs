@@ -55,8 +55,13 @@ internal static class DiagnosticWarmup
         {
             var entries = new List<MethodInfo>();
             foreach (var method in plugin.GetMethods(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
-                if (method.Name is "Choose" or "Accepted" or "SampleCrossfire" or "SampleTacticalDevices" or "RecordAbandonment")
+                if (method.Name is "Choose" or "Accepted" or "SampleCrossfire" or "SampleTacticalDevices" or "RecordAbandonment"
+                    or "ChooseVisible" or "ReviewOutcome" or "RecordTacticalDevices" or "ReadOpponent" or "TrackGrenadeJudgment")
                     entries.Add(method);
+            // Visible ranking sits behind the adapter. Prime its callees with the
+            // same bounded walk, without constructing a bot or consuming a roll.
+            var rank = assembly.GetType("Comet.Core.VisibleEnemyDecision")?.GetMethod("Evaluate");
+            if (rank != null) entries.Add(rank);
             PrepareCombat(entries, report);
             report.CombatMilliseconds = clock.Elapsed.TotalMilliseconds;
         }
