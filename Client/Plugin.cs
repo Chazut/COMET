@@ -247,6 +247,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
             RunIntegration("PatchTacticalJump", () => PatchTacticalJump(harmony));
             RunIntegration("PatchOpeningShot", () => PatchOpeningShot(harmony));
+            RunIntegration("PatchConflictAvoidance", () => PatchConflictAvoidance(harmony));
 
             RunIntegration("PatchOutdoorRelocation", () => PatchOutdoorRelocation(harmony));
 
@@ -1071,6 +1072,9 @@ public sealed partial class Plugin : BaseUnityPlugin
             situation.Fear = state.Fear.Current;
             if (plugin.KeepCornerPeek(bot, state, enemy, ref result, ref __result))
                 return false;
+            if (plugin.config.ConflictAvoidance.Enabled
+                && plugin.ChooseConflictAvoidance(bot, state, enemy, situation, ref result, ref __result))
+                return false;
             situation.Loadout = plugin.ReadLoadout(bot, state);
             situation.Opponent = plugin.ReadOpponent(bot, enemy, state, situation);
             plugin.RefreshSight(bot, state);
@@ -1703,6 +1707,11 @@ public sealed partial class Plugin : BaseUnityPlugin
     {
         if (state.Siege != null && state.Feature == "S11" && state.Decision.Length > 0)
             EndSiege(state.Siege, reason);
+        if (state.AvoidedEnemy != null)
+        {
+            if (conflictEncounters.TryGetValue(state.AvoidedEnemy, out var avoidance)) avoidance.Stop();
+            state.AvoidedEnemy = null;
+        }
         if (
             reason.Contains("ghost")
             || reason.Contains("inactive")
@@ -1965,6 +1974,9 @@ public sealed partial class Plugin : BaseUnityPlugin
 
 internal sealed class BotState
 {
+    internal Enemy? AvoidedEnemy;
+    internal float CargoSampleUntil;
+    internal bool ValuableCargo;
     internal ReplayGestures Gestures;
     internal float ReplayHitCoverUntil;
     internal Vector3 ReplayHitOrigin, ReplayHitCover;

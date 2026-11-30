@@ -334,7 +334,8 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         // These callbacks start with a read-only no-op test. Run that same test
         // inside the catch boundary, before binding a bot to the fault registry.
         string nativePreflight = "";
-        if (file == "LiquidwarpFixesAdapter" && name is "FixEnemyActivity" or "FixEnemyIdentity"
+        if (file == "ConflictAvoidanceAdapter" && name is "AvoidanceAimedFire" or "AvoidanceManualFire" or "LeaveAvoidedContact"
+            || file == "LiquidwarpFixesAdapter" && name is "FixEnemyActivity" or "FixEnemyIdentity"
             or "RestoreDeferredPathCache" or "FixGrenadeSegment"
             || file == "WeaponReturnAdapter" && name == "KeepOffEmptyMain"
             || file == "ReloadInventoryAdapter" && name == "CompatibleBullets"

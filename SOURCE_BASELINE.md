@@ -14,6 +14,10 @@ The host remains official SAIN 4.5.1; the fork DLL is not distributed or install
 
 ## Behavioral changes
 
+### Voluntary conflict avoidance
+
+The pinned fork picks combat actions such as freezing and seeking cover. Its extraction layer evaluates reasons to leave separately. COMET can now choose to avoid the opening of a fight based on carried cargo, extraction intent, serious injury or a cautious personality spotting a scav. The draw belongs to the individual encounter. COMET requests a native freeze or cover action and can drop pursuit after losing sight and receiving no new contact evidence. Incoming fire, close threats and higher-priority tasks return control to SAIN. The feature can be disabled in the web editor.
+
 ### Repeated first aid on a nearly healthy PMC
 
 A 1.2.0 player report described continuous wrapping. A separate November 26

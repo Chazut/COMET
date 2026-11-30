@@ -1,0 +1,46 @@
+using Comet.Core;
+
+internal static class ConflictAvoidanceTests
+{
+    internal static int Run()
+    {
+        int checks = 0;
+        void Check(bool ok, string label)
+        {
+            if (!ok) throw new Exception("Conflict avoidance: " + label);
+            checks++;
+        }
+        var c = new ConflictAvoidanceConfig();
+        Check(c.Enabled && c.ValuableLoot == 250000 && c.ChanceScale == 1, "defaults");
+        double Chance(string p, bool cargo=false, bool extract=false, bool hurt=false, bool scav=false, double scale=1) =>
+            ConflictEncounter.Chance(p,cargo,extract,hurt,scav,scale);
+        Check(Chance("Normal") == 0 && Chance("Rat") == 0, "no motive");
+        Check(Chance("Coward",scav:true) > Chance("Rat",scav:true) && Chance("Rat",scav:true) > 0, "unaware scav");
+        Check(Chance("Rat",cargo:true) > Chance("Normal",cargo:true)
+            && Chance("Normal",cargo:true) > Chance("Chad",cargo:true), "personality");
+        Check(Chance("Normal",extract:true) > 0 && Chance("Normal",hurt:true) > 0, "other motives alone");
+        Check(Chance("Rat",true,true) > Chance("Rat",true), "cargo and extraction combine");
+        Check(Chance("Coward",true,true,true,true,2) == .9 && Chance("Rat",true,scale:0) == 0, "chance bounds");
+        var episode = new ConflictEncounter();
+        Check(episode.FirstDecision(10), "new encounter");
+        episode.Start(10,.9,.95,false,true,true);
+        Check(episode.Action == AvoidanceAction.None && !episode.FirstDecision(11), "even a loaded coward can fight, no reroll");
+        Check(!episode.FirstDecision(25) && episode.FirstDecision(100), "short occlusion and separate encounter");
+        episode.Start(100,.5,.1,false,false,true);
+        Check(episode.Continue(101,false,false,true) && episode.Action == AvoidanceAction.LetPass, "wait quietly");
+        Check(!episode.CanLeaveContact(true,3,3) && !episode.CanLeaveContact(false,1,3)
+            && !episode.CanLeaveContact(false,3,1) && episode.CanLeaveContact(false,3,3), "sight and fresh evidence protect contact");
+        Check(!episode.Continue(102,false,true,true), "enemy turns toward waiting bot");
+        Check(episode.FirstDecision(200), "new encounter after the interrupted wait");
+        episode.Start(200,.6,.5,false,true,true);
+        Check(episode.Action == AvoidanceAction.BreakContact && episode.Continue(201,false,true,true), "move to cover when leaving");
+        Check(!episode.Continue(202,true,false,true) && !episode.FirstDecision(203), "incoming fire releases immediately without rerolling");
+        episode.Start(250,.5,.1,true,true,false);
+        Check(episode.Action == AvoidanceAction.None, "no defenseless freeze facing an enemy without cover");
+        episode.Start(300,.5,.1,false,false,false);
+        Check(!episode.Continue(312,false,false,false), "wait is bounded");
+        episode.Start(400,.5,.1,true,true,true);
+        Check(!episode.Continue(401,false,true,false), "lost cover restores SAIN");
+        return checks;
+    }
+}

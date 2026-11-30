@@ -21,6 +21,8 @@ These tactics apply to **PMCs and AI player scavs**, including fights between bo
 
 **Combat decisions**
 
+- A Rat carrying valuables can let an unaware scav pass. A wounded bot or one heading for extraction can break contact and move to cover. Each bot rolls once per encounter and can return fire immediately under pressure. **Combat decisions > Avoiding a fight** sets the chance multiplier and the cargo value threshold (250,000 RUB by default).
+
 - PMCs choose whether to shoot, push, flank, hold, throw a grenade, search or fall back. Their SAIN personality, weapon, ammo, injuries and nearby allies all weigh in.
 - They prioritize known threats, remember gear they've seen and listen for openings such as a reload or a heal. A boss, guard or faction soldier can mean backup, especially early in the raid.
 - Heavy suppression and squad losses can cause fear or panic. Bots can make mistakes, remember repeated peeks and retry tactics that worked earlier in the same fight.

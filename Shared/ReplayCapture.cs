@@ -17,7 +17,8 @@ internal static class ReplayCapture
     }
 
     internal static bool MainDecision(string feature, string stage) =>
-        feature is "S10" or "S11" || (RaidReview && feature != "A13" && IsActionStage(stage));
+        feature is "S10" or "S11" || feature == "A14" && IsActionStage(stage)
+        || (RaidReview && feature != "A13" && IsActionStage(stage));
     internal static bool IsActionStage(string stage) =>
         stage is "selected" or "accepted" or "released" or "rejected" or "started";
 }

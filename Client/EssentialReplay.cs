@@ -34,6 +34,8 @@ internal static class EssentialReplay
                 or "P02" or "P08" or "P09" or "S01" or "S03" or "S07" or "S08" or "S12" or "W02" or "W03";
         if (feature is "S10" or "S11")
             return true;
+        if (feature == "A14")
+            return Comet.Core.ReplayCapture.IsActionStage(stage);
         if (feature == "W04")
             return decision == "RecoverMagazine";
         if (decision == "Crossfire" && feature is ("S01" or "S02" or "S03" or "S04" or "S05" or "S06"))

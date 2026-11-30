@@ -126,6 +126,7 @@ public sealed class CometConfig
     public bool Enabled { get; set; } = true;
     public bool EnablePmcs { get; set; } = true;
     public bool EnableAiPlayerScavs { get; set; } = true;
+    public ConflictAvoidanceConfig ConflictAvoidance { get; set; } = new();
     public bool LightBasedDetection { get; set; } = true;
     public MovementHearingConfig MovementHearing { get; set; } = new MovementHearingConfig();
     public QuietApproachConfig QuietApproach { get; set; } = new QuietApproachConfig();
@@ -365,6 +366,7 @@ public sealed class CometConfig
         if (MovementHearing == null)
             throw new ArgumentException("Missing movement hearing settings.");
         MovementHearing.Validate();
+        (ConflictAvoidance ?? throw new ArgumentException("Missing conflict avoidance settings.")).Validate();
         if (QuietApproach == null)
             throw new ArgumentException("Missing quiet approach settings.");
         QuietApproach.Validate();
@@ -551,6 +553,19 @@ public sealed class CometConfig
     {
         if (double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
             throw new ArgumentException(name + " must be between " + min + " and " + max + ".");
+    }
+}
+
+public sealed class ConflictAvoidanceConfig
+{
+    public bool Enabled { get; set; } = true;
+    public int ValuableLoot { get; set; } = 250000;
+    public double ChanceScale { get; set; } = 1;
+
+    public void Validate()
+    {
+        CometConfig.Range(ValuableLoot, 1, 10000000, nameof(ValuableLoot));
+        CometConfig.Range(ChanceScale, 0, 2, nameof(ChanceScale));
     }
 }
 

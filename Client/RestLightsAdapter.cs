@@ -47,7 +47,7 @@ public sealed partial class Plugin
 {
     private static Func<string, object>? restOrbitObjective;
     private static FieldInfo? restOrbitStatus,
-        restOrbitCategory;
+        restOrbitCategory, orbitExtractReason;
 
     private static void PatchRestLights(Harmony h)
     {
@@ -59,6 +59,7 @@ public sealed partial class Plugin
             {
                 restOrbitStatus = method.ReturnType.GetField("Status");
                 restOrbitCategory = method.ReturnType.GetField("Category");
+                orbitExtractReason = method.ReturnType.GetField("ExtractReason");
                 if (
                     restOrbitStatus?.FieldType == typeof(string)
                     && restOrbitCategory?.FieldType == typeof(string)

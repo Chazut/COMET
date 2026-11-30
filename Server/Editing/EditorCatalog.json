@@ -1,5 +1,11 @@
 {
   "Sections": {
+    "ConflictAvoidance": {
+      "Title": "Avoiding a fight",
+      "Category": "Decisions",
+      "Summary": "Let a contact pass or break off toward cover.",
+      "Description": "Each bot rolls once when it spots an opponent. Valuable cargo, an extraction order and serious injuries give it more reason to leave. Rats and Cowards may also let an unaware scav walk past. Close threats and incoming fire restore the normal combat response."
+    },
     "FaultIsolation": {
       "Title": "Error isolation - C08",
       "Description": "Always active. If a COMET module fails, release its controls and let SAIN take over. Other bots continue normally. Repeated failures disable that module for the affected bot until the raid ends. Failed cleanup or state recovery disables COMET for that bot. Retries use fresh bot state and still require the usual eligibility checks. The window must be at least as long as the retry delay. The diagnostic log and the event stream for Raid Review and Satellite show the affected module, cause and recovery state.",
@@ -638,6 +644,17 @@
     }
   },
   "Fields": {
+    "ConflictAvoidance.Enabled": {
+      "Label": "Allow conflict avoidance", "Section": "ConflictAvoidance"
+    },
+    "ConflictAvoidance.ValuableLoot": {
+      "Label": "Valuable cargo threshold", "Section": "ConflictAvoidance", "Min": 1, "Max": 10000000, "Unit": "RUB",
+      "Help": "Combined handbook value of items stored in the backpack, rig grids and pockets. The worn containers themselves are excluded."
+    },
+    "ConflictAvoidance.ChanceScale": {
+      "Label": "Avoidance chance multiplier", "Section": "ConflictAvoidance", "Min": 0, "Max": 2, "Unit": "x",
+      "Help": "1 uses the usual personality chances. The final chance is capped at 90%."
+    },
     "FaultIsolation.RetrySeconds": {
       "Label": "Retry delay",
       "Help": "",

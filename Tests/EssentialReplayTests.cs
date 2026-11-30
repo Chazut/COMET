@@ -18,6 +18,8 @@ internal static class EssentialReplayTests
             ("W04", "completed", "RecoverMagazine", "magazineRecovery", true, true),
             ("W04", "evaluated", "QuickReload", "quickReload", false, false),
             ("A13", "released", "Hold", "handoff", false, false),
+            ("A14", "selected", "LetEnemyPass", "contact", true, true),
+            ("A14", "accepted", "BreakContact", "contact", true, true),
             ("A02", "accepted", "Flank", "contact", true, false),
             ("A02", "evaluated", "Flank", "candidates", false, false),
             ("W05", "evaluated", "WeaponRange", "weaponRange", false, false),
