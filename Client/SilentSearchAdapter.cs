@@ -299,10 +299,12 @@ public sealed partial class Plugin
 
     private void RecordSilent(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var t = s.SilentTrace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.Accepted && t.ActionObserved && t.State != "ended")
+            ReplayMoment(s, "P08", "SearchedAfterSilence", t.Target, t.HeardAt);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         if (!force && Time.time - s.SilentLogAt < 1)
             return;

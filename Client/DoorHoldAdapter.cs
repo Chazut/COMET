@@ -165,6 +165,13 @@ public sealed partial class Plugin
         var t = s.Ambush.Selection;
         if (t == null)
             return;
+        if (RecordingGestures && s.Ambush.Policy.Trace is { } ambush && t.Door.Length > 0)
+        {
+            if (t.Outcome == "stay" && ambush.RetainedPosition)
+                ReplayMoment(s, "D10", "KeptDoorAngle", ambush);
+            if (t.Outcome == "move" && t.Reason == "hold-door-useful-reposition")
+                ReplayMoment(s, "D10", "ChoseNewDoorAngle", ambush);
+        }
         if (!Comet.Core.ReplayCapture.Detailed)
             return;
         var json = Diagnostics.Serialize(

@@ -821,11 +821,13 @@ public sealed partial class Plugin
 
     private void RecordFirePause(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.CombatStep;
         var t = r.Pause.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.StopRequested && t.StopObserved && t.State == "settled")
+            ReplayMoment(s, "M02", "PausedToFire", t.Target, t.Episode);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key = t.Episode + ":" + t.State + ":" + t.Reason;
         if (!force && key == r.PauseLogKey && (!r.Pause.Pausing || Time.time - r.PauseLogAt < .05f))

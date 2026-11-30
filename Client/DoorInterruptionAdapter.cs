@@ -625,11 +625,18 @@ public sealed partial class Plugin
 
     private void RecordDoorInterruption(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.Interruption;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures)
+        {
+            if (r.Policy.Pending)
+                ReplayMoment(s, "D12", "InterruptedDoorPlan", t);
+            if (t.ExecutionObserved && t.State == "resumed")
+                ReplayMoment(s, "D12", "ResumedDoorPlan", t, t.Resumes);
+        }
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key = t.State + ":" + t.Reason + ":" + t.Cause + ":" + t.NativeAccepted;
         if (

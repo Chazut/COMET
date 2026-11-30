@@ -723,6 +723,13 @@ public sealed partial class Plugin
         var t = r.Policy.Trace;
         if (t == null)
             return;
+        if (RecordingGestures && t.MovementAccepted)
+        {
+            if (t.Moved)
+                ReplayMoment(s, "D01", "ApproachedDoorInCover", t.Door, t.Episode);
+            if (t.Arrived)
+                ReplayMoment(s, "D01", "ReachedDoorStack", t.Door, t.Episode);
+        }
         string key = t.State + ":" + t.Reason + ":" + t.NativeRoute;
         if (!force && key == r.LogKey && Time.time - r.LogAt < 1)
             return;

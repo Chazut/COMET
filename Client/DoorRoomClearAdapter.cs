@@ -855,10 +855,17 @@ public sealed partial class Plugin
         var t = r.Policy.Trace;
         if (t == null)
             return;
-        if (RecordingGestures && s.Gestures.ThrewIntoRoom(t))
-            PublishGesture(s, t.Mode == "search" ? "D08" : "D07", "ThrewIntoRoom");
-        if (RecordingGestures && s.Gestures.Observe(t))
-            PublishGesture(s, t.Mode == "search" ? "D08" : "D07", "EnteredRoom");
+        if (RecordingGestures)
+        {
+            bool search = t.Mode == "search";
+            string feature = search ? "D08" : "D07";
+            if (t.Plan != null && t.State != "ended")
+                ReplayMoment(s, feature, search ? "CheckingRoom" : "PreparingRoomEntry", t);
+            if (s.Gestures.ThrewIntoRoom(t))
+                PublishGesture(s, feature, "ThrewIntoRoom");
+            if (s.Gestures.Observe(t))
+                PublishGesture(s, feature, search ? "EnteredRoomToSearch" : "EnteredRoomAsPlanned");
+        }
         if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =

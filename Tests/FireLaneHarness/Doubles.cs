@@ -386,6 +386,7 @@ namespace Comet.Client
 
     internal class BotState
     {
+        internal Comet.Core.ReplayGestures Gestures;
         public string ProfileId = "pmc-1",
             Name = "Mover",
             Id = "s07-instance";
@@ -461,6 +462,10 @@ namespace Comet.Client
 
     public sealed partial class Plugin
     {
+        // This isolated movement harness runs without a replay subscriber.
+        private static bool RecordingGestures => false;
+        private void ReplayTransition(BotState bot, string feature, string? action, ref string? previous) => throw new NotSupportedException();
+
         internal static UnityEngine.Vector3 RemixMovementOrigin(
             BotComponent b,
             UnityEngine.Vector3 original,

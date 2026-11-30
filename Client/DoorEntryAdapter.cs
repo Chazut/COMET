@@ -767,11 +767,17 @@ public sealed partial class Plugin
 
     private void RecordDoorEntry(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.Entry;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.BreachObserved)
+        {
+            ReplayMoment(s, "D15", "KickedDoorOpen", t);
+            if (t.Crossed)
+                ReplayMoment(s, "D15", "CrossedBreachedDoor", t);
+        }
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key = t.State + ":" + t.Reason + ":" + t.BreachObserved;
         if (!force && key == r.LogKey && Time.time - r.LogAt < .5f)

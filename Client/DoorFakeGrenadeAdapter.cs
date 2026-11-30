@@ -624,7 +624,7 @@ public sealed partial class Plugin
         if (t == null)
             return;
         if (RecordingGestures && s.Gestures.Observe(t))
-            PublishGesture(s, t.Medical == null ? "D05" : "D06", t.Medical == null ? "FakeGrenade" : "FakeHeal");
+            PublishGesture(s, t.Medical == null ? "D05" : "D06", t.Medical == null ? "FakeGrenade" : t.Medical.Kind == "stim" ? "FakeStim" : "FakeHeal");
         if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =

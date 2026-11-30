@@ -110,6 +110,8 @@ public sealed partial class Plugin
                 roll * 100 >= chance && roll * 100 < baseChance
             );
             plan.Members[b.ProfileId] = member;
+            if (!member.joined && RecordingGestures)
+                PublishGesture(s, "S12", "StayedBackFromAssault");
         }
         if (!member.joined)
             return DeclineSquad(

@@ -206,6 +206,13 @@ public sealed partial class Plugin
         bool observed
     )
     {
+        if (RecordingGestures)
+        {
+            if (state == "acquired")
+                ReplayActivity(s, "D14", ref s.Gestures.Reservation, "ReservedDoor");
+            else if (state is "released" or "expired")
+                ReplayActivity(s, "D14", ref s.Gestures.Reservation, null);
+        }
         var t = new DoorReservationTrace
         {
             State = state,

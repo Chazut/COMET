@@ -1063,6 +1063,11 @@ namespace Comet.Client
 
     public sealed partial class Plugin
     {
+        // This isolated movement harness runs without a replay subscriber.
+        private static bool RecordingGestures => false;
+        private void ReplayMoment(BotState bot, string feature, string action, object context, double episode) => throw new NotSupportedException();
+        private void PublishGesture(BotState bot, string feature, string action) => throw new NotSupportedException();
+
         private double AdjustStormChance(
             BotComponent bot,
             Enemy enemy,

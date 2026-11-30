@@ -413,11 +413,17 @@ public sealed partial class Plugin
 
     private void RecordLane(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.FireLane;
         var t = r.Policy.Trace;
         if (t == null || t.Shooter.Length == 0)
+            return;
+        if (RecordingGestures)
+        {
+            string? action = t.Applied && t.Confirmed
+                ? (t.State == "holding" ? "WaitedForFriendlyFireLane" : "SteppedClearOfFriendlyFire") : null;
+            ReplayTransition(s, "S07", action, ref s.Gestures.FireLane);
+        }
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.State

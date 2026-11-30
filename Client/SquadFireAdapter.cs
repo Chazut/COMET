@@ -200,6 +200,8 @@ public sealed partial class Plugin
             return;
         r.LogKey = key;
         r.LogAt = Time.time;
+        if (RecordingGestures)
+            ReplayTransition(s, "S08", t.Stopped || t.StartPrevented ? "WithheldFriendlyShot" : null, ref s.Gestures.FriendlyFire);
         if (!Comet.Core.ReplayCapture.Detailed)
             return;
         var json = Diagnostics.Serialize(

@@ -295,6 +295,8 @@ public sealed partial class Plugin
             // Capture detached evidence first. D05/D06 retain ownership of their real hands recovery.
             AbandonDoorResume(s, "door-emergency-cancel-plan");
             Release(s, "door-emergency-begin");
+            if (RecordingGestures)
+                PublishGesture(s, "D13", "CancelledDoorPreparation");
             RecordDoorEmergency(s, true);
         }
         catch (Exception ex)
@@ -784,11 +786,18 @@ public sealed partial class Plugin
 
     private void RecordDoorEmergency(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.Emergency;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.NativeAccepted && t.ActionObserved)
+        {
+            if (t.Choice == "retreat" && t.MovementObserved)
+                ReplayMoment(s, "D13", "RetreatedFromDoorThreat", t);
+            if (t.Choice == "stay")
+                ReplayMoment(s, "D13", "HeldAgainstDoorThreat", t);
+        }
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.State

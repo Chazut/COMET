@@ -406,11 +406,17 @@ public sealed partial class Plugin
 
     private void RecordCoverTravel(BotState s, bool force = false)
     {
-        if (!ReplayCapture.Detailed)
-            return;
         var r = s.CoverTravel;
         var t = r.Policy.Trace;
         if (t == null || t.Target.Length == 0 || t.Context.Length == 0)
+            return;
+        if (RecordingGestures)
+        {
+            bool watching = t.State == "face-walk" && t.WalkRequested && t.GazeRequested && t.Speed > .15
+                && r.Owner != null && Vector3.Dot(r.Owner.LookDirection, (r.Seen - r.Owner.Position).normalized) > .7f;
+            ReplayTransition(s, "M09", watching ? "FacedThreatToCover" : null, ref s.Gestures.TravelGaze);
+        }
+        if (!ReplayCapture.Detailed)
             return;
         string key = t.State + ":" + t.Reason + ":" + t.Context + ":" + t.Target + ":" + t.Observed;
         if (

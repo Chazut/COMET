@@ -758,11 +758,14 @@ public sealed partial class Plugin
 
     private void RecordDoorAmbush(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.Ambush;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures)
+            ReplayActivity(s, "D09", ref s.Gestures.DoorWatch,
+                t.State == "holding" && t.AngleVerified ? "WatchingDoorExit" : null);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.State + ":" + t.Reason + ":" + t.Feint + ":" + t.FeintResult + ":" + t.AngleVerified;

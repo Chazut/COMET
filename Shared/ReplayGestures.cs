@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Comet.Core;
 
@@ -6,7 +7,20 @@ namespace Comet.Core;
 // Only a transition with execution evidence produces an event; sampling unchanged state allocates nothing.
 internal struct ReplayGestures
 {
-    internal string? Treatment, Flash, Gas;
+    internal string? Treatment, Flash, Gas, DoorWatch, DoorSupport, Reservation;
+    internal string? FireLane, FriendlyFire, TravelGaze, TravelAds;
+    // One entry per supported action per bot. Most observations are sampled repeatedly.
+    private Dictionary<string, (object Context, double Episode)>? moments;
+
+    internal bool FirstMoment(string action, object context, double episode = 0)
+    {
+        moments ??= new(StringComparer.Ordinal);
+        if (moments.TryGetValue(action, out var last) && Equals(last.Context, context) && last.Episode == episode)
+            return false;
+        moments[action] = (context, episode);
+        return true;
+    }
+
     private int pistolEpisode, primaryEpisode, relocationEpisode;
     private RestLightsTrace? rest;
     private int restRequest;

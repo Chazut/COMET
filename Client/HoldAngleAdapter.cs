@@ -310,11 +310,14 @@ public sealed partial class Plugin
 
     private void RecordHoldAngle(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.HoldAngle;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.MoveRequested && r.Owner != null && r.Path != null
+            && OwnHoldPath(r) && Vector3.Dot(r.Owner.Player.Velocity, r.Goal - r.Owner.Position) > 0f)
+            ReplayMoment(s, "M08", "SteppedToWidenAngle", t, t.Episode);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.Episode

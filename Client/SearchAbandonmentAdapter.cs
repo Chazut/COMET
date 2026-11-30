@@ -184,7 +184,11 @@ public sealed partial class Plugin
                 !e.EnemyKnown && e.KnownPlaces.LastKnownPlace == null
             )
         )
+        {
+            if (RecordingGestures && s.Abandonment.Current is { PlaceVisited: true, Reason: "search-check-position-empty" })
+                p.PublishGesture(s, "P09", "EndedEmptySearch");
             p.RecordAbandonment(s, true);
+        }
     }
 
     private void EndAbandonment(BotState s, string reason, bool clear = false)

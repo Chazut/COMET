@@ -10,6 +10,19 @@ public sealed partial class Plugin
     private void PublishGesture(BotState bot, string feature, string decision)
         => PublishReplayAction(bot, feature, "performed", decision);
 
+    private void ReplayMoment(BotState bot, string feature, string action, object context, double episode = 0)
+    {
+        if (bot.Gestures.FirstMoment(action, context, episode))
+            PublishGesture(bot, feature, action);
+    }
+
+    private void ReplayTransition(BotState bot, string feature, string? action, ref string? previous)
+    {
+        if (previous == action) return;
+        previous = action;
+        if (action != null) PublishGesture(bot, feature, action);
+    }
+
     private void ReplayActivity(BotState bot, string feature, ref string? active, string? next)
     {
         if (active == next) return;

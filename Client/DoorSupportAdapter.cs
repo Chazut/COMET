@@ -638,6 +638,12 @@ public sealed partial class Plugin
 
     private void PublishDoorSupport(BotState s, DoorSupportTrace t)
     {
+        if (RecordingGestures)
+        {
+            string? role = t.State == "holding" && t.AngleVerified
+                ? (t.Role == "rear-guard" ? "GuardingDoorRear" : "CoveringDoorEntry") : null;
+            ReplayActivity(s, "D11", ref s.Gestures.DoorSupport, role);
+        }
         t.SupportName = s.Name;
         var leader = supportOperations.Values.FirstOrDefault(o => o.Id == t.Operation)?.Leader;
         if (leader != null && states.TryGetValue(leader, out var leaderState))

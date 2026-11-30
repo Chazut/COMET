@@ -314,11 +314,13 @@ public sealed partial class Plugin
 
     private void RecordCombatLean(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.CombatLean;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && (t.TiltObserved || t.HeadMotionObserved))
+            ReplayMoment(s, "M04", "MovedHeadInCombat", t.Target, t.Episode);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.Episode

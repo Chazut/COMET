@@ -625,11 +625,13 @@ public sealed partial class Plugin
 
     private void RecordChase(BotState s, bool force = false)
     {
-        if (!Comet.Core.ReplayCapture.Detailed)
-            return;
         var r = s.CornerChase;
         var t = r.Policy.Trace;
         if (t == null)
+            return;
+        if (RecordingGestures && t.Requested && t.MovementObserved)
+            ReplayMoment(s, "M05", "ChasedAroundCorner", t.Target, t.Episode);
+        if (!Comet.Core.ReplayCapture.Detailed)
             return;
         string key =
             t.Episode

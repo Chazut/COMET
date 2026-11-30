@@ -630,7 +630,8 @@ public sealed partial class Plugin
             return;
         r.Best = v;
         r.BestCover = r.Selected = native;
-        r.Policy.Select(v, c);
+        if (r.Policy.Select(v, c) && RecordingGestures)
+            PublishGesture(s, "M13", "ChoseOutdoorCover");
     }
 
     private RelocationCandidate EvaluateRelocationPoint(
@@ -1027,8 +1028,13 @@ public sealed partial class Plugin
         var t = r.Policy.Trace;
         if (t == null)
             return;
-        if (RecordingGestures && s.Gestures.Observe(t))
-            PublishGesture(s, "M13", "ReachedNewCover");
+        if (RecordingGestures)
+        {
+            if (s.Gestures.Observe(t))
+                PublishGesture(s, "M13", "ReachedNewCover");
+            if (t.Arrived && t.HoldApplied && t.Reason == "relocate-hold-complete")
+                ReplayMoment(s, "M13", "FinishedCoverHold", t.Target, t.Episode);
+        }
         var key = (t.Episode, t.State, t.Reason, t.Accepted, t.GrenadeOutcome,
             t.MovementObserved, r.NativeMoveStarted);
         if (!force && key == r.LogKey)

@@ -251,6 +251,10 @@ public sealed partial class Plugin
         var b = __instance.BotComponent;
         if (p == null || b == null || !p.states.TryGetValue(b, out var s))
             return;
+        if (RecordingGestures && s.Crossfire.Layer && s.Crossfire.Policy.Trace is
+            { State: "holding", Applied: true, Entrance: null, Maneuver: null, Storm: null, Trade: null, CoverMate: null } angle
+            && b.GoalEnemy is { IsVisible: true, CanShoot: true } enemy && enemy.EnemyProfileId == angle.Contact)
+            p.ReplayMoment(s, "S01", "FiredFromCrossfireAngle", angle, angle.Episode);
         var r = s.SuppressionDiscipline;
         if (
             !r.Policy.Active

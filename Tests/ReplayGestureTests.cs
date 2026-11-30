@@ -134,6 +134,25 @@ internal static class ReplayGestureTests
             Check(JToken.DeepEquals(JObject.Parse(data), JObject.Parse(EssentialReplay.Project(data, false)!)));
             Check(!EssentialReplay.Keep("W03", stage, "Switch", false));
         }
+        var companion = new ReplayGestures();
+        var attempt = new object();
+        Check(g.FirstMoment("KickedDoorOpen", attempt) && !g.FirstMoment("KickedDoorOpen", attempt));
+        Check(g.FirstMoment("CrossedBreachedDoor", attempt));
+        Check(companion.FirstMoment("KickedDoorOpen", attempt));
+        Check(g.FirstMoment("KickedDoorOpen", new object()));
+        Check(g.FirstMoment("ResumedDoorPlan", attempt, 1) && !g.FirstMoment("ResumedDoorPlan", attempt, 1));
+        Check(g.FirstMoment("ResumedDoorPlan", attempt, 2));
+        foreach (var (feature, stage, action) in new[] {
+            ("D07", "performed", "PreparingRoomEntry"), ("D08", "performed", "EnteredRoomToSearch"),
+            ("D15", "performed", "KickedDoorOpen"), ("D09", "activity-start", "WatchingDoorExit"),
+            ("D11", "activity-end", "GuardingDoorRear"), ("D14", "activity-end", "ReservedDoor"),
+            ("S01", "performed", "FiredFromCrossfireAngle"), ("S08", "performed", "WithheldFriendlyShot"),
+            ("P09", "performed", "EndedEmptySearch"), ("M10", "performed", "LoweredSightsMoving") })
+        {
+            var packet = EssentialReplay.ActionEvent("raid", 9, feature, stage, action, 3, "bot", "name", "id");
+            Check(JToken.DeepEquals(JObject.Parse(packet), JObject.Parse(EssentialReplay.Project(packet, false)!)));
+        }
+        Check(!EssentialReplay.Keep("X99", "performed", "unknown", false));
         return checks;
     }
 }

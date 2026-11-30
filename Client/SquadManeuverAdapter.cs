@@ -420,6 +420,8 @@ public sealed partial class Plugin
         var trace = s.Crossfire.Policy.Trace!;
         trace.Outcome = trace.State == "holding" && b.GoalEnemy is { IsVisible: true, CanShoot: true }
             ? "engaged-from-new-angle" : SquadManeuverPlan.EnemySpotted;
+        if (RecordingGestures && trace.Outcome == "engaged-from-new-angle")
+            ReplayMoment(s, "S03", "EngagedFromFlank", trace, trace.Episode);
         EndCrossfire(b, s, SquadManeuverPlan.EnemySpotted);
     }
 

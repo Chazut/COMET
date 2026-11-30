@@ -26,11 +26,12 @@ internal static class EssentialReplay
     internal static bool Keep(string feature, string stage, string decision, bool raidReview)
     {
         if (stage is "activity-start" or "activity-end")
-            return feature is "H01" or "G08" or "G09";
-        if (stage == "performed" && feature is ("C07" or "D03" or "G05" or "H01" or "H02" or "L03" or "M13" or "W02" or "W03"))
-            return true;
+            return feature is "H01" or "G08" or "G09" or "D09" or "D11" or "D14";
         if (stage == "performed")
-            return feature is "M03" or "M06" or "M11" or "M12" or "M14" or "D02" or "D04" or "D05" or "D06" or "D07" or "D08";
+            return feature is "C07" or "D01" or "D02" or "D03" or "D04" or "D05" or "D06" or "D07" or "D08"
+                or "D10" or "D12" or "D13" or "D15" or "G05" or "H01" or "H02" or "L03"
+                or "M02" or "M03" or "M04" or "M05" or "M06" or "M08" or "M09" or "M10" or "M11" or "M12" or "M13" or "M14"
+                or "P02" or "P08" or "P09" or "S01" or "S03" or "S07" or "S08" or "S12" or "W02" or "W03";
         if (feature is "S10" or "S11")
             return true;
         if (feature == "W04")
