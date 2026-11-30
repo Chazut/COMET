@@ -159,6 +159,7 @@ public sealed class CometConfig
     public DoorApproachConfig DoorApproach { get; set; } = new DoorApproachConfig();
     public SilentSearchConfig SilentSearch { get; set; } = new SilentSearchConfig();
     public ImpactReactionConfig ImpactReaction { get; set; } = new ImpactReactionConfig();
+    public IncomingFireCoverConfig IncomingFireCover { get; set; } = new();
     public VisibleCombatConfig VisibleCombat { get; set; } = new VisibleCombatConfig();
     public SightContinuityConfig SightContinuity { get; set; } = new SightContinuityConfig();
     public DecisionVarietyConfig DecisionVariety { get; set; } = new DecisionVarietyConfig();
@@ -382,6 +383,9 @@ public sealed class CometConfig
         if (ImpactReaction == null)
             throw new ArgumentException("Missing impact reaction settings.");
         ImpactReaction.Validate();
+        if (IncomingFireCover == null)
+            throw new ArgumentException("Missing incoming fire cover settings.");
+        IncomingFireCover.Validate();
         if (SilentSearch == null)
             throw new ArgumentException("Missing silent search settings.");
         SilentSearch.Validate();

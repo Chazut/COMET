@@ -177,6 +177,74 @@ catch (InvalidOperationException)
 {
     n++;
 }
-Console.WriteLine(
-    $"P07/G10 production adapters: {n} checks passed (controlled native doubles, no raid)."
-);
+int before = n;
+(p, b, enemy) = Setup();
+b.Player.Profile.Info.Settings.Role = WildSpawnType.pmcBEAR;
+enemy.Position = new(80, 0, 0);
+p.Hit(b, enemy);
+var hostile = b.EnemyController.Enemies[enemy.ProfileId];
+var bearing = hostile.KnownPlaces.Reports.Single();
+C(Math.Abs(bearing.position.x - 30) < .001 && Math.Abs(bearing.position.z) < .001
+    && !bearing.shallReportToSquad && b.Memory.UnderFire == 0, "only a rough personal bearing on first hit");
+C(!p.DecideCover(b, hostile), "no usable cover leaves the normal decision intact");
+b.Cover.CoverPoints.Add(new() { Spotted = true });
+C(!p.DecideCover(b, hostile), "exposed cover rejected");
+b.Cover.CoverPoints[0].Spotted = false;
+b.Cover.CoverPoints[0].CoverData.IsBad = true;
+C(!p.DecideCover(b, hostile), "invalid cover rejected");
+b.Cover.CoverPoints[0].CoverData.IsBad = false;
+b.EnemyController.VisibleEnemies.Add(new() { IsVisible = true });
+C(!p.DecideCover(b, hostile), "visible second enemy leaves combat available");
+b.EnemyController.VisibleEnemies.Clear();
+C(p.DecideCover(b, hostile) && p.Selections == 1, "distant hit and newly available cover");
+p.Hit(b, enemy);
+C(p.DecideCover(b, hostile) && p.Selections == 1 && hostile.KnownPlaces.Reports.Count == 1,
+    "a burst extends the same reaction without repeat selection or replacing known evidence");
+hostile.IsVisible = true;
+C(!p.DecideCover(b, hostile), "personal sight releases cover immediately");
+hostile.IsVisible = false;
+C(!p.DecideCover(b, hostile), "a later occlusion cannot reactivate a consumed hit");
+hostile.KnownPlaces.LastSeenPlace = new();
+p.Hit(b, enemy);
+C(!p.DecideCover(b, hostile), "previously spotted shooter gets ordinary combat");
+hostile.KnownPlaces.LastSeenPlace = null;
+hostile.ExistingContact = new(61, 0, 12);
+p.Hit(b, enemy);
+C(p.DecideCover(b, hostile) && hostile.KnownPlaces.Reports.Count == 1,
+    "heard or shared position is retained without counting as personal sight");
+var second = new Player { ProfileId = "second", Position = new(125, 0, 0) };
+p.Hit(b, second);
+var secondContact = b.EnemyController.Enemies[second.ProfileId];
+int priorSelections = p.Selections;
+C(!p.DecideCover(b, hostile) && p.DecideCover(b, secondContact) && p.Selections == priorSelections + 1,
+    "the preference and selection belong to the actual shooter");
+b.Cover.CoverInUse = new() { BotInThisCover = true };
+C(!p.DecideCover(b, secondContact), "already protected PMC stays free to act");
+b.Cover.CoverInUse = null;
+C(!p.DecideCover(b, secondContact), "cover arrival consumes that impact");
+p.Hit(b, second);
+Time.time += 3;
+p.TickImpact(b);
+C(!p.states[b].Impact.IncomingFire.Pending && !p.DecideCover(b, secondContact), "expires even without a decision tick");
+p.Hit(b, second);
+p.EndHit(b);
+C(!p.DecideCover(b, secondContact), "raid cleanup removes the pending reaction");
+foreach (string why in new[] { "below-range", "disabled", "pmc-disabled", "scav", "player-scav", "human", "friendly", "squad", "replica", "ghost", "delayed", "explosion", "already-visible" })
+{
+    (p, b, enemy) = Setup();
+    b.Player.Profile.Info.Settings.Role = why is "scav" or "player-scav" ? WildSpawnType.assault : WildSpawnType.pmcUSEC;
+    if (why == "player-scav") b.Player.Profile.Info.MainProfileNickname = "Simulated player";
+    b.Player.IsAI = why != "human";
+    p.config!.IncomingFireCover.Enabled = why != "disabled";
+    p.config.EnablePmcs = why != "pmc-disabled";
+    p.Authority = why != "replica";
+    if (why == "ghost") p.ghosts.Add(b.ProfileId);
+    if (why == "friendly") b.BotOwner.BotsGroup.Ally = true;
+    if (why == "squad") b.Squad.Members[enemy.ProfileId] = 1;
+    enemy.Position = new(why == "below-range" ? 79.99f : 80f, 0, 0);
+    if (why == "already-visible") b.EnemyController.CheckAddEnemy(enemy)!.IsVisible = true;
+    p.Hit(b, enemy, why == "explosion" ? EDamageType.Explosion : EDamageType.Bullet, why == "delayed");
+    C(!p.states.TryGetValue(b, out var state) || !state.Impact.IncomingFire.Pending, why + " never requests cover");
+    C(b.EnemyController.Enemies.Values.All(e => e.KnownPlaces.Reports.Count == 0), why + " never injects a contact cue");
+}
+Console.WriteLine($"P07/G10/A15 production adapters: {n} checks passed, including {n-before} distant-hit checks (controlled native doubles).");

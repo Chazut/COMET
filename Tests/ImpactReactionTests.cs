@@ -23,6 +23,15 @@ static class ImpactReactionTests
         Check(c.Enabled && c.Memory == 3 && c.MinimumInterval == .5, "defaults");
         var old = JsonSerializer.Deserialize<CometConfig>("{\"Revision\":8,\"Enabled\":false}")!;
         old.Validate();
+        Check(old.IncomingFireCover.Enabled && old.IncomingFireCover.MinimumDistance == 80, "legacy surprise cover defaults");
+        var editor = new Comet.Server.Editing.ConfigEditor(old);
+        var distance = editor.Catalog.Fields["IncomingFireCover.MinimumDistance"];
+        Check(editor.Set(distance, "125") && editor.Snapshot().IncomingFireCover.MinimumDistance == 125, "edit distance");
+        Check(!IncomingFireCover.Qualifies(124 * 124, 125, true, false)
+            && IncomingFireCover.Qualifies(125 * 125, 125, true, false), "configured inclusive shot distance");
+        Check(editor.Catalog.Fields["IncomingFireCover.Enabled"].Boolean, "independent editor toggle");
+        Check(Comet.Client.EssentialReplay.Keep("A15", "accepted", "TakeCoverOnHit", false)
+            && Comet.Client.EssentialReplay.Keep("A15", "accepted", "TakeCoverOnHit", true), "essential replay consumers");
         Check(
             !old.Enabled && old.ImpactReaction.Memory == 3 && old.Revision == 8,
             "old config independent defaults"
@@ -329,6 +338,8 @@ static class ImpactReactionTests
                 "native medical responses remain before postfix"
             );
             var dc = Calls("BotDecisionManager", "getDecision");
+            Check(Calls("SeekCoverAction", "OnSteeringTicked").Contains("ShootAnyVisibleEnemies"),
+                "native cover movement still permits return fire on sight");
             Check(
                 dc.Contains("SetDecisions")
                     && dc.Contains("ChooseEnemy")

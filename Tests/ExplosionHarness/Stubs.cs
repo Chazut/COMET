@@ -11,6 +11,10 @@ namespace UnityEngine
         public float x = x,
             y = y,
             z = z;
+        public float sqrMagnitude => x * x + y * y + z * z;
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator *(Vector3 a, float b) => new(a.x * b, a.y * b, a.z * b);
 
         public static float Distance(Vector3 a, Vector3 b) =>
             MathF.Sqrt(
@@ -20,8 +24,16 @@ namespace UnityEngine
 
     public static class Time
     {
+        public static int frameCount = 1;
         public static float time = 10,
             realtimeSinceStartup = 10;
+    }
+
+    public static class Mathf
+    {
+        public const float Deg2Rad = MathF.PI / 180;
+        public static float Sin(float x) => MathF.Sin(x);
+        public static float Cos(float x) => MathF.Cos(x);
     }
 }
 
@@ -70,6 +82,16 @@ namespace HarmonyLib
 
 namespace EFT
 {
+    public enum EDamageType { Bullet, Explosion }
+    public enum WildSpawnType { assault, pmcUSEC, pmcBEAR }
+    public class CharacterProfile { public CharacterInfo Info = new(); }
+    public class CharacterInfo
+    {
+        public BotSettings Settings = new();
+        public string? MainProfileNickname, Nickname;
+    }
+    public class BotSettings { public WildSpawnType Role; }
+    public class AIData { public Owner? BotOwner; }
     public enum EBodyPart
     {
         Head,
@@ -94,6 +116,9 @@ namespace EFT
 
     public class Player : IPlayer
     {
+        public bool IsAI = true;
+        public CharacterProfile Profile = new();
+        public AIData AIData = new();
         public string ProfileId { get; set; } = "shooter";
         public Vector3 Position { get; set; } = new(70, 0, 0);
         public Health HealthController { get; } = new();
@@ -106,6 +131,9 @@ namespace EFT
 
     public struct DamageInfo
     {
+        public Vector3 Direction;
+        public EDamageType DamageType;
+        public bool DelayedDamage;
         public Aggressor? Player;
     }
 }
@@ -116,6 +144,7 @@ namespace SAIN.Models.Enums { }
 
 namespace SAIN.Preset.Shared.Enums
 {
+    public enum ECombatDecision { None, SeekCover }
     public enum SAINSoundType
     {
         Shot,
@@ -159,6 +188,7 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
 
     public class Places
     {
+        public object? LastSeenPlace;
         public List<SAIN.Models.Structs.SAINHearingReport> Reports = new();
 
         public void UpdatePersonalHeardPosition(
@@ -169,12 +199,19 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
 
     public class Enemy
     {
+        public bool IsVisible;
+        public string EnemyProfileId = "";
+        public EFT.Player? EnemyPlayer;
+        public Vector3? ExistingContact;
+        public Vector3? LastKnownPosition => ExistingContact
+            ?? (KnownPlaces.Reports.Count == 0 ? null : KnownPlaces.Reports[^1].position);
         public bool EnemyKnown;
         public Places KnownPlaces = new();
     }
 
     public class SAINEnemyController(BotComponent b)
     {
+        public List<Enemy> VisibleEnemies = new();
         public BotComponent Bot = b;
         public bool RequireGroup;
         public Dictionary<string, Enemy> Enemies = new();
@@ -188,7 +225,7 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
             if (RequireGroup && !Bot.BotOwner.BotsGroup.Enemies.ContainsKey(p))
                 return null;
             if (!Enemies.TryGetValue(p.ProfileId, out var e))
-                Enemies[p.ProfileId] = e = new();
+                Enemies[p.ProfileId] = e = new() { EnemyProfileId = p.ProfileId, EnemyPlayer = (EFT.Player)p };
             return e;
         }
     }
@@ -223,6 +260,7 @@ namespace SAIN.Components
 {
     public class Group
     {
+        public bool Contains(Owner owner) => ReferenceEquals(owner.BotsGroup, this);
         public Dictionary<EFT.IPlayer, int> Enemies = new();
         public bool Ally,
             Hostile = true;
@@ -268,6 +306,9 @@ namespace SAIN.Components
 
     public class BotComponent
     {
+        public EFT.Player Player = new();
+        public Enemy? GoalEnemy;
+        public TestCover Cover = new();
         public string ProfileId = "bot";
         public Vector3 Position;
         public bool Supported = true,
@@ -296,10 +337,32 @@ namespace SAIN.Components
     }
 }
 
+namespace SAIN.SAINComponent.SubComponents.CoverFinder
+{
+    public class CoverPoint
+    {
+        public bool Spotted, BotInThisCover;
+        public TestCoverData CoverData = new();
+    }
+    public class TestCoverData { public bool IsBad; }
+}
+namespace SAIN.Components
+{
+    using SAIN.SAINComponent.SubComponents.CoverFinder;
+    public class TestCover
+    {
+        public CoverPoint? CoverPoint_MovingTo, CoverInUse;
+        public List<CoverPoint> CoverPoints = new();
+    }
+}
+
 namespace Comet.Core
 {
+    public class Situation { }
     public class CometConfig
     {
+        public bool EnablePmcs = true, EnableAiPlayerScavs = true;
+        public IncomingFireCoverConfig IncomingFireCover = new();
         public bool Enabled = true;
         public long Revision = 1;
         public ExplosionAwarenessConfig ExplosionAwareness = new();
@@ -348,6 +411,11 @@ namespace Comet.Client
 
     internal class BotState
     {
+        public string Feature = "", Decision = "";
+        public Comet.Core.Situation? Situation;
+        public SAIN.Preset.Shared.Enums.ECombatDecision Expected;
+        public int RequestedFrame;
+        public bool Retired;
         internal BlastRuntime Blast = new();
         internal ImpactRuntime Impact = new(new());
         internal string ProfileId = "bot",
@@ -357,6 +425,18 @@ namespace Comet.Client
 
     public sealed partial class Plugin
     {
+        internal int Selections;
+        private void Release(BotState state, string reason) => state.Decision = "";
+        private void Emit(BotState state, string stage, string reason) => Selections++;
+        internal bool DecideCover(BotComponent bot, Enemy enemy)
+        {
+            var result = SAIN.Preset.Shared.Enums.ECombatDecision.None;
+            bool accepted = false;
+            return ChooseIncomingFireCover(bot, GrenadeState(bot), enemy, new(), ref result, ref accepted)
+                && accepted && result == SAIN.Preset.Shared.Enums.ECombatDecision.SeekCover;
+        }
+        internal void TickImpact(BotComponent bot) => RefreshImpact(bot, GrenadeState(bot));
+        internal void EndHit(BotComponent bot) => EndImpact(bot, GrenadeState(bot), "raid-ended");
         internal static Plugin? Instance;
         internal object? world = new();
         internal Comet.Core.CometConfig? config = new();
@@ -399,8 +479,9 @@ namespace Comet.Client
             }
         }
 
-        internal void Hit(BotComponent b, EFT.Player p) =>
-            ImpactHit(new(b), new() { Player = new() { iPlayer = p } });
+        internal void Hit(BotComponent b, EFT.Player p, EFT.EDamageType type = EFT.EDamageType.Bullet, bool delayed = false) =>
+            ImpactHit(new(b), new() { Player = new() { iPlayer = p }, DamageType = type, DelayedDamage = delayed,
+                Direction = new Vector3(-1, 0, 0) });
 
         internal void Heard(BotComponent b, EFT.Player p, Vector3 blast, Vector3 report)
         {

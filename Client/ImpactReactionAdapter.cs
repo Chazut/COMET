@@ -19,6 +19,7 @@ namespace Comet.Client;
 internal sealed class ImpactRuntime
 {
     internal readonly ImpactReaction Memory;
+    internal IncomingFireCover IncomingFire;
     internal bool Owned;
     internal float NextLog,
         LastHeartbeat;
@@ -62,7 +63,6 @@ public sealed partial class Plugin
             p == null
             || p.world == null
             || p.config?.Enabled != true
-            || !p.config.ImpactReaction.Enabled
             || p.RoleDisabled(b)
             || !p.Authority
             || !b.BotActive
@@ -71,17 +71,18 @@ public sealed partial class Plugin
             || p.Ghost(b.ProfileId)
         )
             return;
-        // Narrow source exception only. This does not admit modded roles into any other COMET tactic.
-        if (!ModdedImpactType(b))
-        {
-            p.CountImpact("impact-standard-role-native");
-            return;
-        }
-        var shooter = __0.Player?.iPlayer;
-        if (shooter?.HealthController?.IsAlive != true)
-            return;
         try
         {
+            if (p.config.IncomingFireCover.Enabled && p.TryRememberDistantHit(b, __0)) return;
+            if (!p.config.ImpactReaction.Enabled) return;
+            // The source's exact injury report still applies only to registered custom roles.
+            if (!ModdedImpactType(b))
+            {
+                p.CountImpact("impact-standard-role-native");
+                return;
+            }
+            var shooter = __0.Player?.iPlayer;
+            if (shooter?.HealthController?.IsAlive != true) return;
             var enemy = b.EnemyController.CheckAddEnemy(shooter);
             if (enemy == null)
             {
@@ -144,10 +145,19 @@ public sealed partial class Plugin
 
     private bool ImpactDecisionObserved(BotDecisionManager d, BotState s) => false;
 
-    private void RefreshImpact(BotComponent b, BotState s) { }
+    private void RefreshImpact(BotComponent b, BotState s)
+    {
+        if (!s.Impact.IncomingFire.Pending) return;
+        if (config?.IncomingFireCover.Enabled != true || !config.Enabled || !config.EnablePmcs
+            || s.Retired || b == null || b.IsDead || !b.BotActive || !Authority || Ghost(s.ProfileId))
+            s.Impact.IncomingFire = default;
+        else
+            s.Impact.IncomingFire.Expire(Time.time);
+    }
 
     private void EndImpact(BotComponent b, BotState s, string reason)
     {
+        s.Impact.IncomingFire = default;
         s.Impact.Owned = false;
         s.Impact.Memory.End(Time.time, reason);
     }

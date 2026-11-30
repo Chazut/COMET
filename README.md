@@ -35,6 +35,7 @@ These tactics apply to **PMCs and AI player scavs**, including fights between bo
 
 **Movement & cover**
 
+- If a distant bullet hits a PMC before it spots the shooter, it looks for cover. A PMC that already sees the shooter can return fire immediately. Adjust the default 80 m threshold under **Cover after a distant hit**.
 - Combat strafing, pauses to steady a shot, head movement, leaning, quick peeks and short prefires. A PMC can chase around a corner, jump-peek or fire during a tactical jump.
 - Bots can step out just far enough to see a watched angle, bait a shot with a peek or fake reload, and switch cover outdoors. On the way to safety they can lower their sights, face the threat or sprint away in a zigzag.
 - Bots reconsider cover when hits expose it. They skip bare bushes in autumn and winter, still use protective trunks and walls, and check doorframes before trusting them as cover.

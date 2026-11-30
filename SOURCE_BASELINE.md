@@ -14,6 +14,12 @@ The host remains official SAIN 4.5.1; the fork DLL is not distributed or install
 
 ## Behavioral changes
 
+### Cover after a distant surprise hit
+
+A 1.2.0 player reported near-instant return fire after hitting bots at range. Official SAIN 4.5.1 records the attacker on impact and considers shooting before seeking cover. The pinned fork also has an injury-position fix for registered custom roles. Neither gives a regular PMC this opening cover preference.
+
+A15 reads the PMC's personal visual contact before SAIN handles a direct bullet hit. From 80 m by default, it favors native SeekCover for up to three seconds after each hit if SAIN has cover available. Personal sight, reaching cover and native emergency decisions take priority. For a hostile contact with no known position, the cover finder receives a rough incoming sector. Existing contacts retain their last known position. SAIN controls aiming and firing throughout the reaction.
+
 ### Voluntary conflict avoidance
 
 The pinned fork picks combat actions such as freezing and seeking cover. Its extraction layer evaluates reasons to leave separately. COMET can now choose to avoid the opening of a fight based on carried cargo, extraction intent, serious injury or a cautious personality spotting a scav. The draw belongs to the individual encounter. COMET requests a native freeze or cover action and can drop pursuit after losing sight and receiving no new contact evidence. Incoming fire, close threats and higher-priority tasks return control to SAIN. The feature can be disabled in the web editor.

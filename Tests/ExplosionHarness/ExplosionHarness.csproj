@@ -13,6 +13,9 @@
     />
     <Compile Include="../../Shared/ExplosionAwareness.cs" Link="ExplosionAwareness.cs" />
     <Compile Include="../../Client/ImpactReactionAdapter.cs" Link="ImpactReactionAdapter.cs" />
+    <Compile Include="../../Client/IncomingFireCoverAdapter.cs" />
+    <Compile Include="../../Client/ContactSafety.cs" />
+    <Compile Include="../../Client/BotEligibility.cs" />
     <Compile Include="../../Shared/ImpactReaction.cs" Link="ImpactReaction.cs" />
     <Compile Include="../../Shared/IntegrationContract.cs" Link="IntegrationContract.cs" />
     <Reference

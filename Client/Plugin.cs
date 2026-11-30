@@ -1068,6 +1068,9 @@ public sealed partial class Plugin : BaseUnityPlugin
                 return false;
             if (state.Handoff.Blocked(Time.time, HandoffContact(situation)))
                 return true;
+            if (state.Impact.IncomingFire.Pending && plugin.config.IncomingFireCover.Enabled
+                && plugin.ChooseIncomingFireCover(bot, state, enemy, situation, ref result, ref __result))
+                return false;
             plugin.RefreshFear(bot, state);
             situation.Fear = state.Fear.Current;
             if (plugin.KeepCornerPeek(bot, state, enemy, ref result, ref __result))

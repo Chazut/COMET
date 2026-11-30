@@ -1,5 +1,11 @@
 {
   "Sections": {
+    "IncomingFireCover": {
+      "Title": "Cover after a distant hit",
+      "Category": "Decisions",
+      "Summary": "PMCs hit by an unseen shooter look for cover.",
+      "Description": "A PMC hit by a distant bullet prefers nearby cover until it spots the shooter. A PMC already tracking the shooter can return fire as usual."
+    },
     "ConflictAvoidance": {
       "Title": "Avoiding a fight",
       "Category": "Decisions",
@@ -644,6 +650,12 @@
     }
   },
   "Fields": {
+    "IncomingFireCover.Enabled": {
+      "Label": "Seek cover after a surprise hit", "Section": "IncomingFireCover"
+    },
+    "IncomingFireCover.MinimumDistance": {
+      "Label": "Minimum shot distance", "Section": "IncomingFireCover", "Min": 10, "Max": 500, "Unit": "m"
+    },
     "ConflictAvoidance.Enabled": {
       "Label": "Allow conflict avoidance", "Section": "ConflictAvoidance"
     },

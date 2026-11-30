@@ -2,6 +2,48 @@ using System;
 
 namespace Comet.Core;
 
+public sealed class IncomingFireCoverConfig
+{
+    public bool Enabled { get; set; } = true;
+    public double MinimumDistance { get; set; } = 80;
+
+    public void Validate() => CometConfig.Range(MinimumDistance, 10, 500, nameof(MinimumDistance));
+}
+
+// A short personal reaction to actual damage. The hit cannot supply an aim point.
+internal struct IncomingFireCover
+{
+    private string? shooter;
+    private float until;
+    internal bool Pending => shooter != null;
+    internal bool Selected { get; set; }
+
+    // Called by SAIN's actual hit event, including a bullet absorbed by armor.
+    internal static bool Qualifies(double distanceSquared, double minimum, bool bullet, bool delayed)
+        => bullet && !delayed && ImpactReaction.Finite(distanceSquared)
+            && distanceSquared >= minimum * minimum;
+
+    internal void Hit(string id, float now)
+    {
+        if (shooter != id || now >= until) Selected = false;
+        shooter = id;
+        until = now + 3f;
+    }
+
+    internal void Expire(float now)
+    {
+        if (now >= until) this = default;
+    }
+
+    internal bool WantsCover(string id, float now, bool personallySpotted, bool inCover)
+    {
+        Expire(now);
+        if (shooter == id && (personallySpotted || inCover))
+            this = default;
+        return shooter != null && shooter == id;
+    }
+}
+
 public sealed class ImpactReactionConfig
 {
     public bool Enabled { get; set; } = true;
