@@ -26,6 +26,28 @@ internal static class ConflictAvoidanceTests
             && saved.ChanceScale == .5, "custom base in an existing preset");
         c.ValuableLoot = 10_000_000;
         Check(c.CargoThreshold("GigaChad") == 80_000_000, "maximum configured base");
+        var imported = Comet.Server.PresetLibrary.PreviewImport("""
+            {"Format":"COMET preset","Version":1,"Name":"Old Woods","Settings":{"Schema":1,
+            "DifficultyPreset":"Hard","ConflictAvoidance":{"ValuableLoot":400000,"ChadCargo":600000}}}
+            """).Config;
+        var editor = new Comet.Server.Editing.ConfigEditor(imported);
+        Check(imported.ConflictAvoidance.CargoThreshold("Rat") == 800000
+            && imported.ConflictAvoidance.ChadCargo == 600000, "partial legacy import");
+        foreach (string name in new[] {"Timmy", "Rat", "Coward", "SnappingTurtle", "Normal", "Chad", "Wreckless", "GigaChad"})
+        {
+            string key = "ConflictAvoidance." + (name == "Timmy" ? "ValuableLoot" : name + "Cargo");
+            var field = editor.Catalog.Fields[key];
+            int before = editor.Snapshot().ConflictAvoidance.CargoThreshold(name);
+            Check(editor.Visible(true, "", false).Contains(field) && field.Integer && editor.Set(field, (before + 1).ToString()), name + " editor control");
+            Check(editor.Snapshot().ConflictAvoidance.CargoThreshold(name) == before + 1, name + " saved threshold");
+        }
+        var edited = editor.Snapshot().ConflictAvoidance;
+        Check(edited.RatCargo == 800001 && edited.ChadCargo == 600001
+            && edited.CargoThreshold("Unknown") == 1200001, "editing one threshold leaves the others independent");
+        var onClient = Newtonsoft.Json.JsonConvert.DeserializeObject<CometConfig>(
+            System.Text.Json.JsonSerializer.Serialize(editor.Snapshot()))!.ConflictAvoidance;
+        Check(onClient.RatCargo == edited.RatCargo && onClient.ValuableLoot == edited.ValuableLoot
+            && onClient.GigaChadCargo == edited.GigaChadCargo, "server snapshot reaches client");
         double Chance(string p, bool cargo=false, bool extract=false, bool hurt=false, bool scav=false, double scale=1) =>
             ConflictEncounter.Chance(p,cargo,extract,hurt,scav,scale);
         Check(Chance("Normal") == 0 && Chance("Rat") == 0, "no motive");

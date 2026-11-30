@@ -130,7 +130,10 @@ public sealed class PresetLibrary
             throw new InvalidDataException("Unknown COMET base level.");
         ConfigStore.UpgradeReplay(supplied);
         ConfigStore.UpgradeGaitRanges(supplied);
-        var baseline = Settings(DifficultyPresets.Create(level));
+        var baseConfig = DifficultyPresets.Create(level);
+        if (supplied["ConflictAvoidance"] is JsonObject avoidance && avoidance["ValuableLoot"] is JsonValue oldBase)
+            baseConfig.ConflictAvoidance.ValuableLoot = oldBase.GetValue<int>();
+        var baseline = Settings(baseConfig);
         if (!supplied.ContainsKey(nameof(CometConfig.GrenadeContactLifetime)))
             baseline[nameof(CometConfig.GrenadeContactLifetime)] = SourceBaselineMigration.MissingGrenadeLifetime(
                 supplied[nameof(CometConfig.ContactLifetime)]?.Deserialize<double>());

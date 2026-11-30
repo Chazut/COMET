@@ -560,24 +560,42 @@ public sealed class ConflictAvoidanceConfig
 {
     public bool Enabled { get; set; } = true;
     public int ValuableLoot { get; set; } = 250000;
+    // Presets saved before individual thresholds only contained the Timmy/base value.
+    private int? rat, coward, snappingTurtle, normal, chad, wreckless, gigaChad;
+    public int RatCargo { get => rat ?? ValuableLoot * 2; set => rat = value; }
+    public int CowardCargo { get => coward ?? ValuableLoot * 2; set => coward = value; }
+    public int SnappingTurtleCargo { get => snappingTurtle ?? ValuableLoot * 2; set => snappingTurtle = value; }
+    public int NormalCargo { get => normal ?? ValuableLoot * 3; set => normal = value; }
+    public int ChadCargo { get => chad ?? ValuableLoot * 5; set => chad = value; }
+    public int WrecklessCargo { get => wreckless ?? ValuableLoot * 5; set => wreckless = value; }
+    public int GigaChadCargo { get => gigaChad ?? ValuableLoot * 8; set => gigaChad = value; }
     public double ChanceScale { get; set; } = 1;
 
     public int CargoThreshold(string personality)
     {
-        int multiplier = personality switch
+        return personality switch
         {
-            "Timmy" => 1,
-            "Rat" or "Coward" or "SnappingTurtle" => 2,
-            "Chad" or "Wreckless" => 5,
-            "GigaChad" => 8,
-            _ => 3
+            "Timmy" => ValuableLoot,
+            "Rat" => RatCargo,
+            "Coward" => CowardCargo,
+            "SnappingTurtle" => SnappingTurtleCargo,
+            "Chad" => ChadCargo,
+            "Wreckless" => WrecklessCargo,
+            "GigaChad" => GigaChadCargo,
+            _ => NormalCargo
         };
-        return ValuableLoot * multiplier;
     }
 
     public void Validate()
     {
         CometConfig.Range(ValuableLoot, 1, 10000000, nameof(ValuableLoot));
+        CometConfig.Range(RatCargo, 1, 80_000_000, nameof(RatCargo));
+        CometConfig.Range(CowardCargo, 1, 80_000_000, nameof(CowardCargo));
+        CometConfig.Range(SnappingTurtleCargo, 1, 80_000_000, nameof(SnappingTurtleCargo));
+        CometConfig.Range(NormalCargo, 1, 80_000_000, nameof(NormalCargo));
+        CometConfig.Range(ChadCargo, 1, 80_000_000, nameof(ChadCargo));
+        CometConfig.Range(WrecklessCargo, 1, 80_000_000, nameof(WrecklessCargo));
+        CometConfig.Range(GigaChadCargo, 1, 80_000_000, nameof(GigaChadCargo));
         CometConfig.Range(ChanceScale, 0, 2, nameof(ChanceScale));
     }
 }

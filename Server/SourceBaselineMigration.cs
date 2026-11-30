@@ -131,6 +131,7 @@ internal static class SourceBaselineMigration
             nameof(CometConfig.ExtraRaidReviewInfo),
             nameof(CometConfig.EssentialReplayData),
             nameof(CometConfig.ExtendedReplayData),
+            nameof(CometConfig.ConflictAvoidance),
             "Performance",
             "CombatJournal",
             "ControlJournal",
