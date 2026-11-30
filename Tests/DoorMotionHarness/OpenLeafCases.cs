@@ -34,7 +34,7 @@ internal static class OpenLeafCases
         }
         void Tick(float time) { p.At(time); p.LeafTick(world); }
         bool Reuse(bool proposed = true) => Plugin.CachedLeafRoute(path, bot, proposed);
-        Check(Plugin.LeafHookCount() == 2, "path initialize and reuse hooks");
+        Check(Plugin.LeafHookCount() == 3, "path initialize and reuse hooks");
         foreach (var (master, enabled, authority) in new[] { (false,true,true), (true,false,true), (true,true,false) })
         {
             p.config!.Enabled = master;
@@ -183,6 +183,7 @@ public sealed class NavMeshDoorLink
 
 public sealed class BotDoorsController
 {
+    public void RefreshData() { }
     public static BotDoorsController Scene = new();
     public List<NavMeshDoorLink>? _navMeshDoorLinks = new();
 }
@@ -195,6 +196,7 @@ namespace Comet.Client
 {
     public sealed partial class Plugin
     {
+        internal bool CanSearchForDoorController => true;
         partial void ClearOpenLeaves();
         internal static int LeafHookCount()
         {

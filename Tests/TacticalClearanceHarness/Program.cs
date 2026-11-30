@@ -118,6 +118,11 @@ UnityEngine.Object.Finds = 0;
 Time.time = 0;
 Time.frameCount = 0;
 p = new();
+p.CanSearchForDoorController = false;
+for (var i = 0; i < 80; i++) { Time.time = i; p.Index(); }
+Check(UnityEngine.Object.Finds == 0 && p.Indexed == 0, "no scene scan through 80 seconds of loading");
+p.CanSearchForDoorController = true;
+Time.time = 0;
 p.Index(false);
 Check(p.Indexed == 0 && UnityEngine.Object.Finds == 0, "remote client never builds index");
 p.Index();
@@ -216,6 +221,13 @@ Check(
     UnityEngine.Object.Finds == finds + 1,
     "missing scene controller does not cause per-frame searches"
 );
+var notified = new Plugin { CanSearchForDoorController = false };
+notified.NativeReady(doors);
+var beforeNotification = UnityEngine.Object.Finds;
+Time.frameCount++;
+notified.Index();
+Check(notified.Indexed > 0 && UnityEngine.Object.Finds == beforeNotification,
+    "native door initialization feeds the index immediately, even before a local player exists");
 Console.WriteLine(
     $"PASS {checks} production clearance, local-door discovery, identity, fair-budget and wait-credit assertions (mocked engine, no Unity raid)."
 );

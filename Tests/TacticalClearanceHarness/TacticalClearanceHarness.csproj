@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Shared/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../../Client/RaidDoorController.cs" />
     <Compile Include="../../Client/TacticalClearance.cs" Link="TacticalClearance.cs" />
     <Compile Include="../../Client/TacticalContact.cs" Link="TacticalContact.cs" />
     <Compile Include="../../Client/LocalDoorIndex.cs" Link="LocalDoorIndex.cs" />

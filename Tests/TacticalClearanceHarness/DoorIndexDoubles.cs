@@ -121,6 +121,9 @@ namespace Comet.Client
 
     public sealed partial class Plugin
     {
+        internal static Plugin? Instance;
+        internal bool CanSearchForDoorController = true;
+        internal void NativeReady(BotDoorsController controller) { Instance = this; NativeDoorsReady(controller); }
         private CometConfig? config = new();
         private bool Authority = true;
         private string session = "test";

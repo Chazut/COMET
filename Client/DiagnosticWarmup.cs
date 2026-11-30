@@ -56,7 +56,8 @@ internal static class DiagnosticWarmup
             var entries = new List<MethodInfo>();
             foreach (var method in plugin.GetMethods(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
                 if (method.Name is "Choose" or "Accepted" or "SampleCrossfire" or "SampleTacticalDevices" or "RecordAbandonment"
-                    or "ChooseVisible" or "ReviewOutcome" or "RecordTacticalDevices" or "ReadOpponent" or "TrackGrenadeJudgment")
+                    or "ChooseVisible" or "ReviewOutcome" or "RecordTacticalDevices" or "ReadOpponent" or "TrackGrenadeJudgment"
+                    or "StepDoorAmbush" or "SelectMedical" or "WeaveMovement" or "SourceReloadNow" or "GrenadeFindBefore")
                     entries.Add(method);
             // Visible ranking sits behind the adapter. Prime its callees with the
             // same bounded walk, without constructing a bot or consuming a roll.

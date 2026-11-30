@@ -73,7 +73,14 @@ sealed class PerformanceInstrumentation : CSharpSyntaxRewriter
             || File == "Diagnostics" && name == "Serialize";
         bool hearingPhase = File == "MovementHearingAdapter" && name is
             "PruneMovementHearing" or "SnapshotMovementRecipients" or "DeliverMovementSound" or "FlushMovementSummary";
-        bool combatPhase = File == "OwnGrenadeSafetyAdapter" && name is "SampleOwnProjectiles" or "RefreshOwnSafety"
+        bool combatPhase = File == "RaidDoorController" && name == "FindRaidDoorController"
+            || File == "OpenLeafCarver" && name == "Discover"
+            || File == "SceneExposure" && name == "FindSceneLights"
+            || File == "DoorAmbushAdapter" && name is "PlanAmbushStep" or "StepDoorAmbush"
+            || File == "MedicalChoiceAdapter" && name is "SelectMedical" or "StartMedical"
+            || File == "RetreatWeaveAdapter" && name == "WeaveMovement"
+            || File == "GrenadeJudgmentAdapter" && name == "GrenadeFindBefore"
+            || File == "OwnGrenadeSafetyAdapter" && name is "SampleOwnProjectiles" or "RefreshOwnSafety"
             || File == "CombatStepAdapter" && name is "CombatStepFrame" or "RefreshCombatStep" or "CombatStepSafety"
             || File == "ReloadTimingAdapter" && name is "ReloadFrame" or "ReloadResources" or "SourceReloadNow"
             || File == "GasExposureAdapter" && name == "FilterNativeGas"
@@ -127,6 +134,15 @@ sealed class PerformanceInstrumentation : CSharpSyntaxRewriter
                 alternateModule = smoothing ? "NativeTiming.LeanStep" : null,
             }
         );
+        if (File == "LiquidwarpFixesAdapter" && name == "FixEnemyActivity")
+        {
+            var boundary = original.Statements.OfType<TryStatementSyntax>().Single();
+            if (boundary.Block.Statements[0] is not IfStatementSyntax { Statement: ReturnStatementSyntax } guard
+                || !guard.Condition.ToString().Contains("EnemyPlayerComponent"))
+                throw new InvalidOperationException("Missing native enemy-activity fast path");
+            original = original.ReplaceNode(boundary.Block, boundary.Block.WithStatements(boundary.Block.Statements.Insert(1, enter)));
+            return m.WithBody(original);
+        }
         return m.WithBody(original.WithStatements(original.Statements.Insert(0, enter)))
             .WithExpressionBody(null)
             .WithSemicolonToken(default);

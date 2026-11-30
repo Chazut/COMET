@@ -24,7 +24,7 @@ public sealed partial class Plugin
         }
         try
         {
-            openLeaves ??= new OpenLeafCarver(Time.time, message => Logger.LogInfo(message));
+            openLeaves ??= new OpenLeafCarver(Time.time, message => Logger.LogInfo(message), ResolveRaidDoorController);
             openLeaves.Tick(Time.time, current);
         }
         catch (Exception error)
@@ -37,6 +37,8 @@ public sealed partial class Plugin
 
     private static void PatchOpenLeafPaths(Harmony h)
     {
+        h.Patch(AccessTools.Method(typeof(BotDoorsController), nameof(BotDoorsController.RefreshData)),
+            postfix: new HarmonyMethod(typeof(Plugin), nameof(NativeDoorsReady)));
         h.Patch(AccessTools.Method(typeof(BotPathDataManual), "Initialize"),
             postfix: new HarmonyMethod(typeof(Plugin), nameof(OpenLeafPathInitialized)));
         h.Patch(AccessTools.Method(typeof(BotPathDataManual), nameof(BotPathDataManual.TryUpdatePath)),

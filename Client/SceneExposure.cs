@@ -70,13 +70,18 @@ internal sealed class SceneExposure
     internal int PendingAi => pendingAi.Count;
     internal int FixtureCount => fixtures.Count;
 
+    private static Light[] FindSceneLights()
+    {
+        return UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+    }
+
     internal void RefreshFixtures(float now)
     {
         if (discovered == null)
         {
             if (now < nextScan || (ready && now - lastRequest > 10f))
                 return;
-            discovered = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            discovered = FindSceneLights();
             cursor = 0;
             building.Clear();
         }

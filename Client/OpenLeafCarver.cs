@@ -27,6 +27,7 @@ internal sealed class OpenLeafCarver
     private sealed class PathStamp { public float Time; }
     private readonly ConditionalWeakTable<BotPathDataManual, PathStamp> pathTimes = new();
     private readonly Action<string> log;
+    private readonly Func<BotDoorsController?> resolveController;
     private readonly float started;
     private float nextCheck;
     private BotDoorsController? controller;
@@ -39,10 +40,11 @@ internal sealed class OpenLeafCarver
     private int activated, closed, repaths, deferredNearby, deferredReversed;
     internal bool HasCuts => cuts.Count != 0;
 
-    internal OpenLeafCarver(float now, Action<string> log)
+    internal OpenLeafCarver(float now, Action<string> log, Func<BotDoorsController?> resolveController)
     {
         started = nextCheck = now;
         this.log = log;
+        this.resolveController = resolveController;
     }
 
     internal void Tick(float now, GameWorld world)
@@ -113,7 +115,7 @@ internal sealed class OpenLeafCarver
         if (Singleton<IBotGame>.Instance != null)
         {
             if (controller == null)
-                controller = UnityEngine.Object.FindObjectOfType<BotDoorsController>();
+                controller = resolveController();
             if (controller != null && controller._navMeshDoorLinks is { } links)
             {
                 if (!ReferenceEquals(source, links) || links.Count < sourceCount)

@@ -359,6 +359,8 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private bool Ghost(string profileId) => Sleeping(profileId);
 
+    private bool CanSearchForDoorController => world?.MainPlayer != null || states.Count != 0;
+
     private void Update()
     {
         embeddedFika.Update();
@@ -578,8 +580,10 @@ public sealed partial class Plugin : BaseUnityPlugin
         UpdateDoorClosing();
         foreach (var pair in states)
         {
-            WatchDoorRecovery(pair.Key, pair.Value);
-            WatchDoorTransit(pair.Key, pair.Value);
+            if (pair.Value.Recovery.Door is not null)
+                WatchDoorRecovery(pair.Key, pair.Value);
+            if (pair.Value.Transit.Path is not null)
+                WatchDoorTransit(pair.Key, pair.Value);
         }
         foreach (var pair in states)
             if (pair.Value.Entry.Policy.Active)
@@ -772,12 +776,17 @@ public sealed partial class Plugin : BaseUnityPlugin
                 // Eager cleanup here erased the old plan before its replacement was evaluated.
                 if (bot != null && !bot.IsDead)
                 {
-                    RefreshDoorAmbush(bot, pair.Value);
-                    RefreshDoorClear(bot, pair.Value);
+                    if (pair.Value.Ambush.Policy.Active)
+                        RefreshDoorAmbush(bot, pair.Value);
+                    if (pair.Value.RoomClear.Policy.Active)
+                        RefreshDoorClear(bot, pair.Value);
                     RefreshDoorFake(bot, pair.Value);
-                    RefreshDoorStep(bot, pair.Value);
-                    RefreshDoorRun(bot, pair.Value);
-                    RefreshDoorJump(bot, pair.Value);
+                    if (pair.Value.StepPeek.Policy.Active)
+                        RefreshDoorStep(bot, pair.Value);
+                    if (pair.Value.RunBy.Policy.Active)
+                        RefreshDoorRun(bot, pair.Value);
+                    if (pair.Value.Jump.Policy.Active)
+                        RefreshDoorJump(bot, pair.Value);
                     RefreshDoor(bot, pair.Value);
                     if (!GasScope(bot))
                         DropGas(bot, pair.Value, "gas-out-of-scope");

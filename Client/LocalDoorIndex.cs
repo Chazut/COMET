@@ -20,8 +20,7 @@ public sealed partial class Plugin
         && localDoorCursor == indexedDoorLinks.Count;
     private BotDoorsController? localDoorSource;
     private int localDoorCursor;
-    private float nextDoorDiscovery,
-        nextProbeSummary,
+    private float nextProbeSummary,
         doorIndexRetryAt;
     private bool doorIndexWarned;
     private readonly System.Diagnostics.Stopwatch localDoorClock = new();
@@ -59,10 +58,7 @@ public sealed partial class Plugin
             return;
         if (localDoorSource == null)
         {
-            if (Time.time < nextDoorDiscovery)
-                return;
-            nextDoorDiscovery = Time.time + 5;
-            localDoorSource = UnityEngine.Object.FindObjectOfType<BotDoorsController>();
+            localDoorSource = ResolveRaidDoorController();
             if (localDoorSource == null)
                 return;
         }
@@ -191,7 +187,8 @@ public sealed partial class Plugin
         indexedDoorLinks = null;
         localDoorSource = null;
         localDoorCursor = 0;
-        nextDoorDiscovery = nextProbeSummary = doorIndexRetryAt = 0;
+        ClearRaidDoorController();
+        nextProbeSummary = doorIndexRetryAt = 0;
         doorIndexWarned = false;
         localDoorRequests = localDoorCandidates = 0;
         clearanceQueries =
