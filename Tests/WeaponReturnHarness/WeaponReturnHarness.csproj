@@ -12,7 +12,9 @@
   <Target Name="ProductionMethods" BeforeTargets="CoreCompile">
     <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../../Tools/IntegrationAudit&quot; -c Release -- --methods &quot;$(MSBuildProjectDirectory)/../../Client/WeaponReturnAdapter.cs&quot; &quot;$(MSBuildProjectDirectory)/obj/WeaponReturnMethods.cs&quot; WeaponReturnScope,WeaponReturnState,WeaponHandsReady,NativeWeaponRequest,ChooseWeaponReturn,KeepOffEmptyMain" />
     <ItemGroup>
+      <Compile Include="obj/KeepRangeChoice.cs" />
       <Compile Include="obj/WeaponReturnMethods.cs" />
     </ItemGroup>
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../../Tools/IntegrationAudit&quot; -c Release -- --methods &quot;$(MSBuildProjectDirectory)/../../Client/WeaponRangeAdapter.cs&quot; &quot;$(MSBuildProjectDirectory)/obj/KeepRangeChoice.cs&quot; KeepRangeChoice" />
   </Target>
 </Project>

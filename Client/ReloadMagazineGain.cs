@@ -69,7 +69,7 @@ internal static class ReloadMagazineGain
         finally { buffer.Clear(); }
     }
 
-    private static int Feedable(Weapon weapon, Magazine magazine)
+    internal static int Feedable(Weapon weapon, Magazine magazine)
     {
         if (magazine.Count == 0 || !magazine.IsAmmoCompatible(weapon.Chambers)) return 0;
         var stacks = magazine.Cartridges._items;

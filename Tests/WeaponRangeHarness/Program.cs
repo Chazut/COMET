@@ -12,12 +12,15 @@ string Method(SyntaxNode tree, string name) => tree.DescendantNodes()
     .OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == name).ToString();
 var contacts = syntax.DescendantNodes().OfType<StructDeclarationSyntax>()
     .Single(t => t.Identifier.Text == "NativeRangeContacts");
-string source = "using System; using Comet.Core; using EFT.InventoryLogic; public partial class Probe {"
+string source = "using System; using Comet.Core; using Comet.Client; using EFT.InventoryLogic; public partial class Probe {"
     + Method(syntax, "ReadRangeGun") + Method(syntax, "WeaponRangeFrameFor")
     + Method(weaponReturn, "ObserveWeaponReturn") + "}" + contacts;
 var trees = new[]
 {
     CSharpSyntaxTree.ParseText(source),
+    CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, "Client/IndoorRifleSupply.cs"))),
+    CSharpSyntaxTree.ParseText("using EFT.InventoryLogic; namespace Comet.Client; static class ReloadMagazineGain {"
+        + Method(CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root,"Client/ReloadMagazineGain.cs"))).GetRoot(), "Feedable") + "}"),
     CSharpSyntaxTree.ParseText("using System; namespace Comet.Core; " + string.Join("\n",
         CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, "Shared/WeaponRange.cs"))).GetRoot()
             .DescendantNodes().OfType<TypeDeclarationSyntax>().Where(t => t.Identifier.Text is

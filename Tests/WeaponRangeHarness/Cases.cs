@@ -35,10 +35,71 @@ public partial class Probe
             Read("sniperRifle", new Mod { Sight = new() }).LongScore == 100,
             "unknown optic does not veto sniper"
         );
+        RunIndoor(C);
         RunParity();
         Console.WriteLine(
             $"W05 equipment production methods: {checks} checks passed (native types doubled)."
         );
+    }
+
+    private static void RunIndoor(Action<bool,string> check)
+    {
+        var ctl = new InventoryController();
+        var ak = new Weapon { Id = "AKS-74UB", CurrentMag = new Magazine() };
+        var mosin = new Weapon { Id = "Mosin", WeapClass = "sniperRifle", BoltAction = true, Loaded = 5 };
+        var bot = new BotComponent();
+        bot.Player.Environment = EnvironmentType.Indoor;
+        bot.Player.InventoryController = ctl;
+        var state = new BotState();
+        var hands = new Player.FirearmController { Item = mosin };
+        var policy = new WeaponRangePolicy();
+        var cfg = new WeaponRangeConfig();
+        var probe = new Probe();
+        string Evaluate()
+        {
+            ak.Loaded = ak.CurrentMag?.Count ?? 0;
+            var frame = probe.WeaponRangeFrameFor(bot, state, hands, out _, out _);
+            return policy.Evaluate(frame, cfg);
+        }
+        bot.Slots[0] = mosin; bot.Slots[1] = ak;
+        ak.CurrentMag.Cartridges._items.Add(new Ammo(11));
+        check(Evaluate() == ak.Id, "HBHellfire indoor Mosin 5 vs AK 11");
+        hands.Item = ak;
+        check(Evaluate() == "" && policy.Holds(ak.Id), "equipped rifle retained without issuing another draw");
+        bot.Player.Environment = EnvironmentType.Outdoor;
+        check(Evaluate() == "" && !policy.Holds(ak.Id), "outdoors releases the indoor preference");
+        bot.Memory.IsIndoors = true;
+        hands.Item = mosin;
+        bot.Slots[0] = ak; bot.Slots[1] = mosin;
+        check(Evaluate() == ak.Id, "SAIN indoor signal and reversed primary slots");
+        ak.CurrentMag.Cartridges._items[0] = new Ammo(4);
+        var spare = new Magazine();
+        spare.Cartridges._items.Add(new Ammo(2));
+        ctl.Mags.Add(spare);
+        ctl.Loose.Add(new Ammo(3));
+        check(Evaluate() == "", "nine rounds across all sources");
+        ak.Chambers[0].ContainedItem = new Ammo(1);
+        check(Evaluate() == ak.Id, "one chambered, four loaded, two spare and three loose");
+        ak.Chambers[0].ContainedItem.IsUsed = true;
+        check(Evaluate() == "", "spent chamber ignored");
+        var wrong = new Magazine { Fits = false };
+        wrong.Cartridges._items.Add(new Ammo(30)); ctl.Mags.Add(wrong);
+        ctl.Loose.Add(new Ammo(60, false));
+        check(Evaluate() == "", "wrong magazine model and wrong loose ammo ignored");
+        spare.Cartridges._items.Insert(0,new Ammo(30,false));
+        check(Evaluate() == "", "incompatible lower stack cannot increase supply");
+        ak.CurrentMag.Cartridges._items.Clear();
+        ctl.Mags.Clear();
+        ak.CurrentMag.Cartridges._items.Add(new Ammo(30));
+        ak.CurrentMag.Cartridges._items.Add(new Ammo(1, false));
+        check(Evaluate() == "", "wrong next round blocks the loaded magazine");
+        ak.CurrentMag.Cartridges._items.Clear();
+        ctl.Loose.Clear(); ctl.Loose.Add(new Ammo(30));
+        check(Evaluate() == "", "external reload with no spare cannot use loose rounds alone");
+        ctl.Mags.Add(new Magazine());
+        check(Evaluate() == ak.Id, "packable spare and compatible loose rounds");
+        cfg.Enabled = false;
+        check(Evaluate() == "", "disabled W05");
     }
 }
 
@@ -72,6 +133,12 @@ namespace EFT.InventoryLogic
         public string ShortName = "fixture rifle",
             WeapClass = "assaultRifle";
         public bool BoltAction;
+        public Chamber[] Chambers = { new Chamber() };
+        public Magazine? CurrentMag;
+        public Magazine? GetCurrentMagazine() => CurrentMag;
+        public Chamber GetMagazineSlot() => Chambers[0];
+        public EReloadMode ReloadMode;
+        public enum EReloadMode { ExternalMagazine, ExternalMagazineWithInternalReloadSupport }
         public EFireMode[] WeapFireType = Array.Empty<EFireMode>();
         public IEnumerable<Mod> Mods = Array.Empty<Mod>();
 
@@ -79,6 +146,32 @@ namespace EFT.InventoryLogic
         {
             fullauto,
         }
+    }
+    public class Ammo(int count, bool fits = true)
+    {
+        public int StackObjectsCount = count;
+        public bool Fits = fits, IsUsed;
+    }
+    public class Chamber
+    {
+        public Ammo? ContainedItem;
+        public bool CanAccept(Ammo ammo) => ammo.Fits;
+        public bool CanAccept(Magazine mag) => mag.Fits;
+    }
+    public class Magazine
+    {
+        public class Contents { public List<Ammo> _items = new(); }
+        public Contents Cartridges = new();
+        public int Count => Cartridges._items.Sum(a => a.StackObjectsCount);
+        public int MaxCount = 30;
+        public bool Fits = true;
+        public bool CheckCompatibility(Ammo a) => a.Fits;
+        public bool IsAmmoCompatible(Chamber[] chambers) => Count == 0 || chambers[0].CanAccept(Cartridges._items.Last());
+    }
+    public class InventoryController
+    {
+        public List<Magazine> Mags = new();
+        public List<Ammo> Loose = new();
     }
 
     public static class JsonTypes
@@ -106,11 +199,17 @@ class Manager { public Selector Selector = new(); public Manager Reload => this;
 class Owner { public Manager WeaponManager = new(); }
 class Player
 {
+    public EnvironmentType Environment;
+    public InventoryController InventoryController = new();
     public object? HandsController;
     public class FirearmController { public Weapon Item = new(); }
 }
+enum EnvironmentType { Outdoor, Indoor }
 class BotComponent
 {
+    public BotComponent Memory => this;
+    public BotComponent Location => this;
+    public bool IsIndoors;
     public Enemy? GoalEnemy;
     public EnemyController EnemyController = new();
     public Owner BotOwner = new();
@@ -122,9 +221,18 @@ class BotState
     internal BotState WeaponReturn => this;
     internal WeaponReturnPolicy Policy = new();
     internal BotState ReloadTiming => this;
-    internal BotState ReturnInventory => this;
-    internal IDisposable Begin() => new Lease();
-    class Lease : IDisposable { public void Dispose() { } }
+    internal ReturnInventoryRead ReturnInventory = new();
+}
+class ReturnInventoryRead : IDisposable
+{
+    public ReturnInventoryRead Begin() => this;
+    public void Dispose() { }
+    public List<Magazine> Magazines(InventoryController inv) => inv.Mags;
+    public List<Ammo> AmmoStacks(InventoryController inv) => inv.Loose;
+}
+static class ReloadInventory
+{
+    public static bool AppendBeltMagazines(InventoryController inv, List<Magazine> mags) => true;
 }
 static class Time { public static float time; }
 static class PerformanceCapture { public static CombatWorkCounts Work = new(); }

@@ -92,6 +92,7 @@ public sealed partial class Plugin
             Slot = ammo.Slot,
             Name = w.ShortName.Localized(),
             Class = w.WeapClass,
+            Bolt = w.BoltAction,
             Loaded = ammo.Loaded,
             Reserve = ammo.Reserve,
             Usable = true,
@@ -111,11 +112,19 @@ public sealed partial class Plugin
         main = secondIsMain ? second : first;
         other = secondIsMain ? first : second;
         // RR retains this exact ordered pair in its trace. Never reuse a mutable array.
-        WeaponRangeGun? Describe(WeaponReturnGun ammo) =>
-            Enum.TryParse(ammo.Slot, out EquipmentSlot slot) && SlotGun(b, slot) is Weapon gun
-                ? ReadRangeGun(gun, ammo) : null;
-        var mainGun = Describe(main);
-        var otherGun = Describe(other);
+        var mainWeapon = SlotGun(b, secondIsMain ? EquipmentSlot.SecondPrimaryWeapon : EquipmentSlot.FirstPrimaryWeapon);
+        var otherWeapon = SlotGun(b, secondIsMain ? EquipmentSlot.FirstPrimaryWeapon : EquipmentSlot.SecondPrimaryWeapon);
+        var mainGun = mainWeapon == null ? null : ReadRangeGun(mainWeapon, main);
+        var otherGun = otherWeapon == null ? null : ReadRangeGun(otherWeapon, other);
+        bool indoors = mainGun != null && otherGun != null && mainGun.Bolt != otherGun.Bolt
+            && (b.Memory.Location.IsIndoors || b.Player.Environment == EnvironmentType.Indoor);
+        if (indoors)
+        {
+            var rifle = mainGun!.Bolt ? otherGun! : mainGun;
+            if (rifle.Class == "assaultRifle")
+                rifle.IndoorSupply = IndoorRifleSupply.Enough(mainGun.Bolt ? otherWeapon! : mainWeapon!,
+                    b.Player.InventoryController, resources);
+        }
         WeaponRangeGun[] guns;
         if (mainGun != null && otherGun != null)
             guns = new[] { mainGun, otherGun };
@@ -137,6 +146,7 @@ public sealed partial class Plugin
             Current = primaryInHands ? heldId : SlotGun(b, EquipmentSlot.Holster)?.Id.ToString() ?? "",
             Main = main.Id,
             Ready = WeaponHandsReady(b, firearm),
+            Indoors = indoors,
             Reloading = wm.Reload.Reloading,
             Goal = b.GoalEnemy?.EnemyProfileId ?? "",
             Weapons = guns,

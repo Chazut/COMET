@@ -115,6 +115,22 @@ Check(
     p.Request(selector, out _) && selector.Requests == 0,
     "usable main passes through to native selector"
 );
+var indoor = p.states[b].WeaponRange.Policy;
+var rangeFrame = new WeaponRangeFrame
+{
+    Current = frame.Current.Id, Main = frame.Main.Id, Indoors = true, Ready = true,
+    Weapons = new[] {
+        new WeaponRangeGun { Id = frame.Current.Id, Slot = frame.Current.Slot, Class = "assaultRifle", IndoorSupply = true },
+        new WeaponRangeGun { Id = frame.Main.Id, Slot = frame.Main.Slot, Bolt = true }
+    }
+};
+indoor.Evaluate(rangeFrame, p.config!.WeaponRange);
+p.config.WeaponReturn.Enabled = false;
+Check(!p.Request(selector, out _), "indoor rifle remains held when stable weapon selection is disabled");
+rangeFrame.Indoors = false;
+indoor.Evaluate(rangeFrame, p.config.WeaponRange);
+Check(p.Request(selector, out _), "native return is available again outside");
+p.config.WeaponReturn.Enabled = true;
 foreach (
     var mode in new[]
     {

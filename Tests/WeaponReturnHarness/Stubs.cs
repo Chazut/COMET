@@ -129,9 +129,15 @@ namespace Comet.Client
     internal sealed class BotState
     {
         internal readonly WeaponReturnRuntime WeaponReturn = new();
+        internal readonly WeaponRangeRuntime WeaponRange = new();
         internal readonly ReloadTimingRuntime ReloadTiming = new();
 
         internal BotState(BotComponent b, CometConfig c, string session) { }
+    }
+
+    internal sealed class WeaponRangeRuntime
+    {
+        internal readonly WeaponRangePolicy Policy = new();
     }
 
     public sealed partial class Plugin
@@ -172,13 +178,6 @@ namespace Comet.Client
                 );
         }
 
-        private bool KeepRangeChoice(
-            BotComponent b,
-            BotState s,
-            WeaponReturnFrame f,
-            WeaponReturnGun g,
-            string origin
-        ) => false;
 
         private void RecordWeaponReturn(BotComponent b, BotState s, bool force = false) =>
             Records++;

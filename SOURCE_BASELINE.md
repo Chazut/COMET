@@ -14,6 +14,15 @@ The host remains official SAIN 4.5.1; the fork DLL is not distributed or install
 
 ## Behavioral changes
 
+### HBHellfire's indoor weapon choice on Customs
+
+The pinned CombatWeaponClass treats the second primary as the long-range slot.
+HBHellfire held a five-round Mosin indoors with an AKS-74UB in the other slot
+and 11 rounds already loaded. W05 can now prefer the assault rifle over a
+bolt-action in either slot indoors from ten usable rounds. It counts live
+chambers, feedable magazine stacks and loose cartridges the bot can pack.
+On leaving the building, the ordinary range policy resumes.
+
 ### Cover after a distant surprise hit
 
 A 1.2.0 player reported near-instant return fire after hitting bots at range. Official SAIN 4.5.1 records the attacker on impact and considers shooting before seeking cover. The pinned fork also has an injury-position fix for registered custom roles. Neither gives a regular PMC this opening cover preference.

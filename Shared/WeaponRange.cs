@@ -45,7 +45,8 @@ public sealed class WeaponRangeGun
     public bool Known,
         Usable,
         Automatic,
-        Bolt;
+        Bolt,
+        IndoorSupply;
     public double CloseScore,
         LongScore;
 }
@@ -71,7 +72,8 @@ public sealed class WeaponRangeFrame
         Reloading,
         Incoming,
         Protected,
-        Truncated;
+        Truncated,
+        Indoors;
     public WeaponRangeGun[] Weapons = Array.Empty<WeaponRangeGun>();
     public WeaponRangeContact[] Contacts = Array.Empty<WeaponRangeContact>();
 }
@@ -157,15 +159,18 @@ public static class WeaponRangeModel
 
 public sealed class WeaponRangePolicy
 {
+    public const int IndoorRifleRounds = 10;
     public WeaponRangeTrace? Trace { get; private set; }
     public bool Pending => Trace?.State is "requested" or "drawing";
     public bool ProtectCurrent { get; private set; }
+    internal bool ProtectIndoor => indoorChoice.Length > 0;
     private string longChoice = "",
+        indoorChoice = "",
         candidateMode = "";
     private double nextLong;
     private int episode;
 
-    public bool Holds(string id) => longChoice == id && id.Length > 0;
+    public bool Holds(string id) => id.Length > 0 && (longChoice == id || indoorChoice == id);
 
     public string Evaluate(WeaponRangeFrame f, WeaponRangeConfig c) =>
         Evaluate(f, c, new RecordedRangeContacts(f.Contacts));
@@ -185,6 +190,7 @@ public sealed class WeaponRangePolicy
             Trace.Reason = why;
             return "";
         }
+        indoorChoice = "";
         if (!c.Enabled)
             return No("range-disabled");
         if (!f.Ready || f.Reloading)
@@ -214,7 +220,26 @@ public sealed class WeaponRangePolicy
             Trace.Reason = Trace.SelectionReason = reason;
             return id;
         }
-        if (Holds(f.Current) && second != null && f.Current == second.Id)
+        if (f.Indoors && first != null && second != null && (first.Bolt || second.Bolt))
+        {
+            var rifle = first.Bolt ? second : first;
+            var bolt = first.Bolt ? first : second;
+            if (!rifle.Bolt && rifle.Class == "assaultRifle" && (f.Current == rifle.Id || f.Current == bolt.Id))
+            {
+                if (rifle.IndoorSupply)
+                {
+                    if (f.Current != rifle.Id)
+                        return Pick(rifle.Id, "Indoor", "range-indoor-rifle-supplied");
+                    indoorChoice = rifle.Id;
+                    longChoice = "";
+                    ProtectCurrent = true;
+                    return No("range-retain-indoor-rifle");
+                }
+                if (f.Current == bolt.Id && bolt.Loaded + bolt.Reserve > 0)
+                    return No("range-indoor-rifle-low-ammo");
+            }
+        }
+        if (longChoice == f.Current && second != null && f.Current == second.Id)
         {
             bool close = goal != null && goal.Distance < c.CloseDistance;
             bool gone = goal == null || goal.Age > c.LostContactSeconds;
@@ -264,7 +289,8 @@ public sealed class WeaponRangePolicy
         if (w.Accepted)
         {
             longChoice = candidateMode == "Long" ? w.To : "";
-            ProtectCurrent = longChoice.Length > 0;
+            indoorChoice = candidateMode == "Indoor" ? w.To : "";
+            ProtectCurrent = Holds(w.To);
         }
     }
 
@@ -282,6 +308,7 @@ public sealed class WeaponRangePolicy
     public void Clear(string reason)
     {
         longChoice = "";
+        indoorChoice = "";
         ProtectCurrent = false;
         nextLong = 0;
         Decline(reason);

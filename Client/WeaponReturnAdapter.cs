@@ -413,16 +413,17 @@ public sealed partial class Plugin
         {
             if (
                 p == null
-                || !p.config!.WeaponReturn.Enabled
                 || !p.WeaponReturnState(__instance, out var b, out s)
             )
                 return true;
+            bool stable = p.config!.WeaponReturn.Enabled;
+            if (!stable && !s.WeaponRange.Policy.ProtectIndoor) return true;
             var f = p.WeaponReturnFrameFor(b, s);
             if (f == null || f.Main.Id == f.Current.Id)
                 return true;
             if (
                 p.KeepRangeChoice(b, s, f, f.Main, "native-return")
-                || !s.WeaponReturn.Policy.Evaluate(
+                || stable && !s.WeaponReturn.Policy.Evaluate(
                     f,
                     f.Main,
                     "native-return",
