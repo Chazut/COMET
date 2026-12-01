@@ -77,6 +77,34 @@ internal static class ConflictAvoidanceTests
         Check(!episode.Continue(312,false,false,false), "wait is bounded");
         episode.Start(400,.5,.1,true,true,true);
         Check(!episode.Continue(401,false,true,false), "lost cover restores SAIN");
+        var m = new FightWithdrawal();
+        m.Death(10, 1, "first", 1, "killer");
+        Check(m.NewCause(10,false,false,false) == WithdrawalCause.AllyLost, "first observed loss in trio");
+        m.Death(11, 1, "first", 1, "killer");
+        Check(m.NewCause(11,false,false,false) == 0, "duplicate death does not redraw");
+        m.Death(13, 1, "second", 0, "killer");
+        Check(m.NewCause(13,true,false,false) == WithdrawalCause.SquadWiped, "one survivor takes precedence over simultaneous numerical disadvantage");
+        Check(m.NewCause(14,true,false,false) == 0, "a declined draw stays declined");
+        var defaults = new ConflictAvoidanceConfig();
+        foreach (var (who, odds) in new[] { ("Coward",.75), ("Rat",.60), ("Normal",.30), ("Chad",.10) })
+            Check(Math.Abs(FightWithdrawal.Chance(defaults,who,WithdrawalCause.SquadWiped,false,false,false)-odds)<1e-8, who+" solo survivor");
+        Check(FightWithdrawal.Chance(defaults,"Rat",WithdrawalCause.LastAlly,false,false,false) < .6, "duo is a smaller shock");
+        Check(Math.Abs(FightWithdrawal.Chance(defaults,"Rat",WithdrawalCause.SquadWiped,true,true,true)-.425)<1e-8,
+            "cargo and extract favour escape, vulnerable observed killer favours trade");
+        m.Begin(14,"last-squadmate-down",25);
+        m.Contact(24,1);
+        m.ReachedCover(25,25); m.ReachedCover(47,25);
+        Check(m.Active(49) && !m.Active(51), "25 s from first cover; switching targets cannot renew it");
+        Check(m.NewCause(51,false,true,false) == WithdrawalCause.LowAmmo && m.NewCause(52,false,true,true) == WithdrawalCause.Untreated,
+            "supplies are distinct material changes");
+        m.Death(55,2,"first",0,"other");
+        Check(m.NewCause(55,false,false,false,false) == 0 && m.NewCause(55,false,false,false) == WithdrawalCause.LastAlly, "new squad, loss switch and duo");
+        m.Contact(130,2);
+        Check(m.NewCause(130,true,false,false) == WithdrawalCause.Outnumbered, "a separate fight may reconsider");
+        Check(saved.WithdrawDuringCombat && saved.WithdrawOnLoss && saved.WithdrawalTime == 25, "existing config receives new defaults");
+        foreach (string key in new[] {"WithdrawDuringCombat","WithdrawOnLoss","WithdrawOutnumbered","WithdrawOnSupplies","CowardWithdrawal",
+            "RatWithdrawal","NormalWithdrawal","AggressiveWithdrawal","WithdrawalTime","WithdrawalAmmo","SupplyFightTime","WithdrawalCargoBonus","WithdrawalExtractBonus"})
+            Check(editor.Catalog.Fields.ContainsKey("ConflictAvoidance."+key), key+" editor control");
         return checks;
     }
 }

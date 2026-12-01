@@ -63,7 +63,7 @@ public sealed partial class Plugin
         var p = Instance;
         if (
             p?.config?.Enabled != true
-            || !p.config.SquadTrade.Enabled
+            || !(p.config.SquadTrade.Enabled || p.WithdrawalDeathsEnabled)
             || !p.Authority
             || p.world == null
             || !TradeDead(__0)
@@ -71,6 +71,12 @@ public sealed partial class Plugin
         )
             return;
 
+        if (p.WithdrawalDeathsEnabled)
+        {
+            try { p.ObserveWithdrawalDeath(__instance, __0, __1); }
+            catch (Exception ex) { p.TradeWarning(ex); }
+        }
+        if (!p.config.SquadTrade.Enabled) return;
         foreach (var b in __instance.Members.Values)
         {
             try

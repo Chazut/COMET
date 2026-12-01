@@ -107,11 +107,26 @@ namespace Comet.Api
                 PostCombat[profileId] = value;
         }
 
+        private static readonly Dictionary<string, (string Reason, long ZigzagUntil)> Withdrawals = new();
+        internal static bool HasWithdrawals => Withdrawals.Count != 0;
+        public static string GetWithdrawalReason(string profileId) =>
+            Withdrawals.TryGetValue(profileId, out var value) ? value.Reason : "";
+        public static bool IsWithdrawalZigzag(string profileId) =>
+            Withdrawals.TryGetValue(profileId, out var value) && System.Diagnostics.Stopwatch.GetTimestamp() < value.ZigzagUntil;
+
+        internal static void SetWithdrawal(string profileId, string reason) => Withdrawals[profileId] = (reason, 0);
+        internal static void NoteWithdrawalZigzag(string profileId)
+        {
+            if (Withdrawals.TryGetValue(profileId, out var value))
+                Withdrawals[profileId] = (value.Reason, System.Diagnostics.Stopwatch.GetTimestamp() + 2 * System.Diagnostics.Stopwatch.Frequency);
+        }
+
         public static string GetCurrentDecision(string profileId) =>
             Current.TryGetValue(profileId, out var value) ? value : "";
 
         internal static void Set(string profileId, string value)
         {
+            if (Withdrawals.Count != 0 && value != "COMET:BreakContact") Withdrawals.Remove(profileId);
             if (value.Length == 0)
                 Current.Remove(profileId);
             else
@@ -163,6 +178,7 @@ namespace Comet.Api
         {
             FlushPending();
             Current.Clear();
+            Withdrawals.Clear();
             PostCombat.Clear();
             Crossfire.Clear();
             FailedSubscribers.Clear();

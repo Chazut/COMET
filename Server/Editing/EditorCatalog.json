@@ -10,7 +10,7 @@
       "Title": "Avoiding a fight",
       "Category": "Decisions",
       "Summary": "Let a contact pass or break off toward cover.",
-      "Description": "Each bot rolls once when it spots an opponent. Valuable cargo, an extraction order and serious injuries give it more reason to leave. Rats and Cowards may also let an unaware scav walk past. Close threats and incoming fire restore the normal combat response."
+      "Description": "Bots may let the first contact pass. During a fight, a witnessed squad loss, newly discovered numerical disadvantage or exhausted supplies can prompt one new decision. The personality chances below apply when two allies die and the bot is the last survivor. Lesser setbacks have lower chances. Valuable cargo and an existing extraction order increase the chance. Timmy and Snapping Turtle use the midpoint between Normal and Rat. Bots can defend themselves while withdrawing."
     },
     "FaultIsolation": {
       "Title": "Error isolation - C08",
@@ -659,6 +659,19 @@
     "ConflictAvoidance.Enabled": {
       "Label": "Allow conflict avoidance", "Section": "ConflictAvoidance"
     },
+    "ConflictAvoidance.WithdrawDuringCombat": { "Label": "Reconsider an ongoing fight", "Section": "ConflictAvoidance" },
+    "ConflictAvoidance.WithdrawOnLoss": { "Label": "React to witnessed squad losses", "Section": "ConflictAvoidance" },
+    "ConflictAvoidance.WithdrawOutnumbered": { "Label": "React to newly discovered enemies", "Section": "ConflictAvoidance" },
+    "ConflictAvoidance.WithdrawOnSupplies": { "Label": "React to exhausted combat supplies", "Section": "ConflictAvoidance" },
+    "ConflictAvoidance.CowardWithdrawal": { "Label": "Coward withdrawal chance", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "%" },
+    "ConflictAvoidance.RatWithdrawal": { "Label": "Rat withdrawal chance", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "%" },
+    "ConflictAvoidance.NormalWithdrawal": { "Label": "Normal withdrawal chance", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "%" },
+    "ConflictAvoidance.AggressiveWithdrawal": { "Label": "Chad, GigaChad and Wreckless withdrawal chance", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "%" },
+    "ConflictAvoidance.WithdrawalCargoBonus": { "Label": "Valuable cargo bonus", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "points", "Help": "Extra percentage points when carried loot exceeds this personality's cargo threshold." },
+    "ConflictAvoidance.WithdrawalExtractBonus": { "Label": "Extraction bonus", "Section": "ConflictAvoidance", "Min": 0, "Max": 100, "Unit": "points", "Help": "Extra percentage points when the PMC is already trying to extract." },
+    "ConflictAvoidance.WithdrawalTime": { "Label": "Withdrawal duration", "Section": "ConflictAvoidance", "Min": 1, "Max": 90, "Unit": "s" },
+    "ConflictAvoidance.WithdrawalAmmo": { "Label": "Low usable ammunition threshold per weapon", "Section": "ConflictAvoidance", "Min": 1, "Max": 30, "Unit": "rounds" },
+    "ConflictAvoidance.SupplyFightTime": { "Label": "Combat time before checking supplies", "Section": "ConflictAvoidance", "Min": 0, "Max": 120, "Unit": "s" },
     "ConflictAvoidance.ValuableLoot": {
       "Label": "Timmy cargo threshold", "Section": "ConflictAvoidance", "Min": 1, "Max": 10000000, "Unit": "RUB",
       "Help": "Minimum handbook value carried in the backpack, rig and pockets for valuable cargo to influence the choice."

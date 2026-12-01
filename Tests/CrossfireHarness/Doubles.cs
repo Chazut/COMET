@@ -1107,6 +1107,10 @@ namespace Comet.Client
             return true;
         }
 
+        private bool WithdrawalDeathsEnabled => false;
+        private void ObserveWithdrawalDeath(SAIN.BotController.Classes.Squad squad, EFT.Player dead, EFT.IPlayer attacker) { }
+        private bool WithdrawalPreemptsSquad(BotComponent bot, BotState state) => false;
+
         private static string ReservationSquad(BotComponent b, BotState s) =>
             string.Join("|", b.Squad.Members.Keys.Order());
 

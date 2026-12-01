@@ -302,6 +302,11 @@ public sealed partial class Plugin
         var r = s.Crossfire;
         if (r.Fault)
             return false;
+        if (WithdrawalPreemptsSquad(b, s))
+        {
+            if (r.Policy.Active) EndCrossfire(b, s, "withdrawing-from-fight");
+            return false;
+        }
         if (!r.Policy.Active && mayStart)
         {
             // All variants share these safety gates. Do not rebuild several squad

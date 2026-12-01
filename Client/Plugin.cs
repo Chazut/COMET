@@ -755,6 +755,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                     continue; // C09 owns retirement and independent cleanup.
                 else if (!bot.BotActive || Ghost(bot.ProfileId) || !Authority)
                 {
+                    pair.Value.Withdrawal = null;
                     EndCrossfire(bot, pair.Value, "crossfire-inactive");
                     EndReadyStance(pair.Value, "ready-stance-inactive");
                     EndPostCombat(bot, pair.Value, "post-combat-inactive", true);
@@ -999,6 +1000,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 || situation.Ghost
             )
             {
+                state.Withdrawal = null;
                 plugin.Release(state, "disabled-inactive-ghost-or-non-authority");
                 state.Handoff.Clear();
                 return true;
@@ -1055,6 +1057,10 @@ public sealed partial class Plugin : BaseUnityPlugin
                 && plugin.ChooseRelocation(bot, enemy, state, ref result, ref __result)
             )
                 return false;
+            bool medicalPosture = MedicalPostureGuard(bot);
+            // An empty weapon can be the reason to leave. Native self-care and reloading have first refusal.
+            if (!medicalPosture && plugin.ChooseFightWithdrawal(bot, state, enemy, situation, ref result, ref __result))
+                return false;
             if (
                 !VisibleAdapter.WeaponReady(bot)
                 && !JumpOwnOpening(bot, state)
@@ -1065,8 +1071,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 plugin.YieldToSain(state, "handoff-native-priority", "priority");
                 return true;
             }
-            if (MedicalPostureGuard(bot))
-                return true;
+            if (medicalPosture) return true;
             if (plugin.HoldForSquadGrenade(bot, state, enemy, ref result, ref __result))
                 return false;
             if (plugin.HoldForSiege(bot, state, ref result, ref __result))
@@ -1263,6 +1268,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 || plugin.Ghost(state.ProfileId)
             )
             {
+                state.Withdrawal = null;
                 plugin.Release(state, "disabled-inactive-ghost-or-non-authority");
                 return;
             }
@@ -1323,6 +1329,8 @@ public sealed partial class Plugin : BaseUnityPlugin
                     state.Execution.Clear();
             }
             string label = applied ? "COMET:" + state.Decision : "";
+            if (applied && state.Feature == "A14" && state.Decision == "BreakContact")
+                plugin.FollowWithdrawal(__instance.Bot, state);
             if (
                 applied
                 && state.Feature == "A02"
@@ -1364,6 +1372,12 @@ public sealed partial class Plugin : BaseUnityPlugin
                         __instance.Bot.Aim.LoseAimTarget();
                     }
                     plugin.Emit(state, "accepted", "sain-decision-accepted");
+                    if (state.Feature == "A14" && state.Decision == "BreakContact"
+                        && state.Withdrawal?.Memory.Active(Time.time) == true)
+                    {
+                        Api.Decisions.SetWithdrawal(state.ProfileId, state.Withdrawal.Memory.Reason);
+                        state.Withdrawal.Memory.Announced = true;
+                    }
                 }
                 else
                     plugin.YieldToSain(
@@ -1987,6 +2001,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 internal sealed class BotState
 {
     internal Enemy? AvoidedEnemy;
+    internal FightWithdrawalRuntime? Withdrawal;
     internal float CargoSampleUntil;
     internal int CargoSampleThreshold;
     internal bool ValuableCargo;

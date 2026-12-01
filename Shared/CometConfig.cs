@@ -562,6 +562,19 @@ public sealed class CometConfig
 
 public sealed class ConflictAvoidanceConfig
 {
+    public bool WithdrawDuringCombat { get; set; } = true;
+    public bool WithdrawOnLoss { get; set; } = true;
+    public bool WithdrawOutnumbered { get; set; } = true;
+    public bool WithdrawOnSupplies { get; set; } = true;
+    public double CowardWithdrawal { get; set; } = 75;
+    public double RatWithdrawal { get; set; } = 60;
+    public double NormalWithdrawal { get; set; } = 30;
+    public double AggressiveWithdrawal { get; set; } = 10;
+    public double WithdrawalCargoBonus { get; set; } = 10;
+    public double WithdrawalExtractBonus { get; set; } = 15;
+    public double WithdrawalTime { get; set; } = 25;
+    public int WithdrawalAmmo { get; set; } = 6;
+    public double SupplyFightTime { get; set; } = 12;
     public bool Enabled { get; set; } = true;
     public int ValuableLoot { get; set; } = 250000;
     // Presets saved before individual thresholds only contained the Timmy/base value.
@@ -593,6 +606,15 @@ public sealed class ConflictAvoidanceConfig
     public void Validate()
     {
         CometConfig.Range(ValuableLoot, 1, 10000000, nameof(ValuableLoot));
+        CometConfig.Range(CowardWithdrawal, 0, 100, nameof(CowardWithdrawal));
+        CometConfig.Range(RatWithdrawal, 0, 100, nameof(RatWithdrawal));
+        CometConfig.Range(NormalWithdrawal, 0, 100, nameof(NormalWithdrawal));
+        CometConfig.Range(AggressiveWithdrawal, 0, 100, nameof(AggressiveWithdrawal));
+        CometConfig.Range(WithdrawalCargoBonus, 0, 100, nameof(WithdrawalCargoBonus));
+        CometConfig.Range(WithdrawalExtractBonus, 0, 100, nameof(WithdrawalExtractBonus));
+        CometConfig.Range(WithdrawalTime, 1, 90, nameof(WithdrawalTime));
+        CometConfig.Range(WithdrawalAmmo, 1, 30, nameof(WithdrawalAmmo));
+        CometConfig.Range(SupplyFightTime, 0, 120, nameof(SupplyFightTime));
         CometConfig.Range(RatCargo, 1, 80_000_000, nameof(RatCargo));
         CometConfig.Range(CowardCargo, 1, 80_000_000, nameof(CowardCargo));
         CometConfig.Range(SnappingTurtleCargo, 1, 80_000_000, nameof(SnappingTurtleCargo));

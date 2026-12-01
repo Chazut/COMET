@@ -1172,3 +1172,9 @@ same contact. A fresh shift from SeekCover with no taller candidate farther
 than the native squared-distance threshold of five is declined. The next
 native check reads the current candidates again. SAIN still chooses the
 destination, checks paths and drives the movement, including for ordinary scavs.
+
+### A14 withdrawal during an ongoing fight
+
+SAIN's squad death callback supplies the casualty. COMET checks the observer's view of the casualty and counts confirmed losses once within the encounter. Each surviving PMC decides individually. S05 can still trade a visible, vulnerable attacker after a declined withdrawal. Recent known enemies, nearby allies, ammunition compatible with each usable weapon, serious injuries, and accessible treatment supply the other inputs.
+
+The accepted move uses SAIN's cover collection and native mover. A short-lived personal intention survives target changes and ordinary SAIN handoffs. Native medical, grenade and close defensive decisions retain priority. After reaching cover and losing fresh contact, the bot can release its target and resume existing objectives. No extraction order is issued to the squad. The Essential selected/accepted events carry the initial motive. HORIZON can also query the accepted reason and an observed zigzag independently of replay capture.

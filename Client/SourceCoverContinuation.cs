@@ -116,6 +116,13 @@ internal static class SourceCoverAccess
         SetState(cover, ECoverSeekingState.HoldInCover);
     }
 
+    internal static void FollowWithdrawal(SAINCoverClass cover, CoverPoint point)
+    {
+        SetInUse(cover, null!);
+        SetMovingTo(cover, point);
+        SetState(cover, ECoverSeekingState.MoveTo);
+    }
+
     internal static void Forget(SAINCoverClass cover, CoverPoint point)
     {
         // Release only this invalid point; preserve another valid route.
