@@ -4,6 +4,7 @@ namespace Comet.Core;
 
 public sealed class AdsTravelConfig
 {
+    internal AdsTravelConfig CopyForReplay() => (AdsTravelConfig)MemberwiseClone();
     public bool Enabled { get; set; } = true;
     public bool Cover { get; set; } = true;
     public bool Retreat { get; set; } = true;
@@ -57,6 +58,12 @@ public sealed class AdsTravelTrace
         Preparing,
         Sprinting;
     public string[] Alternatives = Array.Empty<string>();
+    internal AdsTravelTrace CopyForReplay()
+    {
+        var copy = (AdsTravelTrace)MemberwiseClone();
+        copy.Alternatives = Alternatives.Length == 0 ? Array.Empty<string>() : (string[])Alternatives.Clone();
+        return copy;
+    }
 }
 
 public sealed class AdsTravelPolicy

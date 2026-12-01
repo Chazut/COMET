@@ -47,6 +47,24 @@ internal static class DeferredDiagnosticTests
         Check((int)w["weapons"]![0]!["loaded"]! == 7 && (string?)w["alternatives"]![0] == "a", "W05 freezes weapons and alternatives");
         Check((int)m["length"]! == 9 && (string?)m["alternatives"]![0] == "b", "M09 freezes movement and alternatives");
 
+        var outcome = new OutcomeTrace { Alternatives = ["old"], Effects = [new() { Results = 3 }] };
+        var settings = new OutcomeConfig { MinimumResults = 6 };
+        var ads = new AdsTravelTrace { Speed = 4, Alternatives = ["scoped"] };
+        var adsSettings = new AdsTravelConfig { Cover = false };
+        var result = stamp.Capture(outcome,settings);
+        var travel = stamp.Capture(ads,adsSettings);
+        outcome.Effects[0].Results = 33;
+        outcome.Alternatives[0] = ads.Alternatives[0] = "changed";
+        settings.MinimumResults = 2;
+        adsSettings.Cover = true;
+        var e = JObject.Parse(Diagnostics.Serialize(result));
+        var a = JObject.Parse(Diagnostics.Serialize(travel));
+        Check((int)e["outcome"]!["effects"]![0]!["results"]! == 3 && (string?)e["outcome"]!["alternatives"]![0] == "old"
+            && (int)e["outcomeConfig"]!["minimumResults"]! == 6 && (string?)e["feature"] == "E04",
+            "outcome evidence and config are frozen at the original event");
+        Check((string?)a["adsTravel"]!["alternatives"]![0] == "scoped" && !(bool)a["adsTravelConfig"]!["cover"]!
+            && (int)a["adsTravel"]!["speed"]! == 4 && (string?)a["feature"] == "M10", "ADS trace and settings are detached");
+
         var first = new List<string>();
         var second = new List<string>();
         var errors = new List<Exception>();

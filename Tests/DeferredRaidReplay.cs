@@ -24,7 +24,7 @@ internal static class DeferredRaidReplay
             bool published = (long?)e["sequence"] > 0 && stage != "eligibility"
                 && !(family == "S07" && stage == "diagnostic")
                 && !(family == "T01" && e["steeringFire"] != null);
-            if (stage != "evaluated" || family is not ("L02" or "W05" or "M09"))
+            if (stage != "evaluated" || family is not ("L02" or "W05" or "M09" or "E04" or "M10"))
             {
                 records.Add(new(line, published, null, null));
                 continue;
@@ -52,6 +52,16 @@ internal static class DeferredRaidReplay
                     var weapons = e["weaponRange"]!.ToObject<WeaponRangeTrace>()!;
                     var wc = Config<WeaponRangeConfig>("weaponRangeConfig");
                     capture = () => stamp.Capture(weapons, wc);
+                    break;
+                case "E04":
+                    var outcome = e["outcome"]!.ToObject<OutcomeTrace>()!;
+                    var oc = Config<OutcomeConfig>("outcomeConfig");
+                    capture = () => stamp.Capture(outcome, oc);
+                    break;
+                case "M10":
+                    var ads = e["adsTravel"]!.ToObject<AdsTravelTrace>()!;
+                    var ac = Config<AdsTravelConfig>("adsTravelConfig");
+                    capture = () => stamp.Capture(ads, ac);
                     break;
                 default:
                     var cover = e["coverTravel"]!.ToObject<CoverTravelTrace>()!;

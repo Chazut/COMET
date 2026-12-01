@@ -54,6 +54,46 @@ public readonly struct ReplayStamp
             coverTravelConfig = ConfigSnapshot<CoverTravelConfig>.Get(config, configRevision, static c => c.CopyForReplay()),
         };
 
+    public object Capture(OutcomeTrace trace, OutcomeConfig? config) =>
+        new
+        {
+            schema = 1,
+            session,
+            sequence,
+            feature = "E04",
+            stage = "evaluated",
+            decision = "TacticalOutcome",
+            reason = trace.Reason,
+            realtime,
+            utc,
+            configRevision,
+            outcomeConfig = ConfigSnapshot<OutcomeConfig>.Get(config, configRevision, static c => c.CopyForReplay()),
+            profileId,
+            name,
+            botInstance,
+            outcome = trace.Copy(),
+        };
+
+    public object Capture(AdsTravelTrace trace, AdsTravelConfig? config) =>
+        new
+        {
+            schema = 1,
+            session,
+            sequence,
+            feature = "M10",
+            stage = "evaluated",
+            decision = "AdsTravel",
+            reason = trace.Reason,
+            realtime,
+            utc,
+            configRevision,
+            profileId,
+            name,
+            botInstance,
+            adsTravel = trace.CopyForReplay(),
+            adsTravelConfig = ConfigSnapshot<AdsTravelConfig>.Get(config, configRevision, static c => c.CopyForReplay()),
+        };
+
     // A configuration revision is immutable once published. Do not retain
     // the live section in the worker, or clone it for every bot observation.
     private sealed class ConfigSnapshot<T> where T : class

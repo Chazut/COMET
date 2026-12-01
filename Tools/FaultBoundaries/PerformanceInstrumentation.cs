@@ -27,6 +27,7 @@ sealed class PerformanceInstrumentation : CSharpSyntaxRewriter
             || File == "ControlIntegration" && name is "Sleeping" or "WatchControl"
             || m.Modifiers.Any(SyntaxKind.AsyncKeyword)
             || m.ReturnType is RefTypeSyntax
+            || File == "DoorRecoveryAdapter" && name == "CaptureDoorLayer"
             || name.StartsWith("Patch")
             || name is "Awake" or "ValidateContracts"
             || m.Body == null && m.ExpressionBody == null
@@ -134,12 +135,13 @@ sealed class PerformanceInstrumentation : CSharpSyntaxRewriter
                 alternateModule = smoothing ? "NativeTiming.LeanStep" : null,
             }
         );
-        if (File == "LiquidwarpFixesAdapter" && name == "FixEnemyActivity")
+        if (File == "LiquidwarpFixesAdapter" && name == "FixEnemyActivity"
+            || File == "DoorRecoveryAdapter" && name is "RecoveryLayerDeactivated" or "RecoveryBotDeactivated")
         {
             var boundary = original.Statements.OfType<TryStatementSyntax>().Single();
             if (boundary.Block.Statements[0] is not IfStatementSyntax { Statement: ReturnStatementSyntax } guard
-                || !guard.Condition.ToString().Contains("EnemyPlayerComponent"))
-                throw new InvalidOperationException("Missing native enemy-activity fast path");
+                || File == "LiquidwarpFixesAdapter" && !guard.Condition.ToString().Contains("EnemyPlayerComponent"))
+                throw new InvalidOperationException("Missing native callback fast path");
             original = original.ReplaceNode(boundary.Block, boundary.Block.WithStatements(boundary.Block.Statements.Insert(1, enter)));
             return m.WithBody(original);
         }

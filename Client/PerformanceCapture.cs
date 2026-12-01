@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Comet.Core;
@@ -146,6 +147,9 @@ internal static class PerformanceCapture
         private int sampledFrame = -1;
         private bool sampledRenderTime;
 
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
         internal Session(
             PerformanceConfig c,
             string path,
@@ -168,12 +172,15 @@ internal static class PerformanceCapture
                 c.ReportIntervalSeconds
             );
             Recorder.SubscribersInFrame = Sampling.SubscribersInFrame;
+            using var process = Process.GetCurrentProcess();
             Writer = new PerformanceWriter(
                 path,
                 new
                 {
                     schema = 1,
                     stage = "performance-start",
+                    processId = process.Id,
+                    mainThreadId = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? GetCurrentThreadId() : 0u,
                     session,
                     configRevision = revision,
                     map,

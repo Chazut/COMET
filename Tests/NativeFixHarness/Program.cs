@@ -88,10 +88,13 @@ foreach (
     path.Clear();
     Check(path.ShallCalcNewPath(3.2f) == scoped, mode + ": Clear invalidates position cache");
     enemy.EnemyPlayerComponent.IsActive = false;
+    NativeAdapter.ScopeChecks = 0;
     Check(
         Enemy.IsEnemyActive(enemy) == !scoped,
         mode + ": target activity instead of observer activity"
     );
+    if (mode is "inactive" or "ending")
+        Check(NativeAdapter.ScopeChecks == 0, "inactive and ending observers return the native result before scope lookup");
     Check(
         Enemy.IsEnemyValid(b.ProfileId, b.PlayerComponent) == !scoped,
         mode + ": existing native self check reachable"

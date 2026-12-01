@@ -6,6 +6,7 @@ namespace Comet.Core;
 
 public sealed class OutcomeConfig
 {
+    internal OutcomeConfig CopyForReplay() => (OutcomeConfig)MemberwiseClone();
     public bool Enabled { get; set; } = true;
     public double EvaluationWindow { get; set; } = 6;
     public int MinimumResults { get; set; } = 2;

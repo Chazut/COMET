@@ -65,18 +65,18 @@ public sealed partial class Plugin
     private static bool recoveryFikaContract;
 
     private static void CaptureDoorLayer(SAIN.SAINComponent.Classes.SAINActivationClass __instance, out bool __state) =>
-        __state = __instance.SAINLayersActive;
+        __state = __instance?.SAINLayersActive == true;
 
     private static void RecoveryLayerDeactivated(SAIN.SAINComponent.Classes.SAINActivationClass __instance, bool __state)
     {
-        if (__state && !__instance.SAINLayersActive)
-            ClearDeactivatedDoor(__instance.Bot);
+        if (!__state || __instance.SAINLayersActive) return;
+        ClearDeactivatedDoor(__instance.Bot);
     }
 
     private static void RecoveryBotDeactivated(SAIN.SAINComponent.Classes.SAINActivationClass __instance, bool __0)
     {
-        if (!__0)
-            ClearDeactivatedDoor(__instance.Bot);
+        if (__0) return;
+        ClearDeactivatedDoor(__instance.Bot);
     }
 
     private static void ClearDeactivatedDoor(BotComponent bot)

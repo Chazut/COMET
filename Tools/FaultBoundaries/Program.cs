@@ -225,6 +225,7 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         // A blocked path getter returning default(Vector3) would send unrelated bots to (0,0,0).
         if (
             file == "RemixTeardown"
+            || file == "DoorRecoveryAdapter" && name == "CaptureDoorLayer" // pure SAIN toggle read
             || name is "PostSoundAttach" or "PostSoundDetach"
             || file == "RemixNavigation"
                 && name
@@ -245,6 +246,7 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
             (name.StartsWith("Record") || name == "Emit")
             && (
                 m.ToString().Contains("JsonConvert.SerializeObject")
+                || m.ToString().Contains("Diagnostics.PublishSnapshot(")
                 || m.ToString().Contains("Diagnostics.Serialize(")
             );
         var pars = m.ParameterList.Parameters;
@@ -344,7 +346,8 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         // These callbacks start with a read-only no-op test. Run that same test
         // inside the catch boundary, before binding a bot to the fault registry.
         string nativePreflight = "";
-        if (file == "ConflictAvoidanceAdapter" && name is "AvoidanceAimedFire" or "AvoidanceManualFire" or "LeaveAvoidedContact"
+        if (file == "DoorRecoveryAdapter" && name is "RecoveryLayerDeactivated" or "RecoveryBotDeactivated"
+            || file == "ConflictAvoidanceAdapter" && name is "AvoidanceAimedFire" or "AvoidanceManualFire" or "LeaveAvoidedContact"
             || file == "LiquidwarpFixesAdapter" && name is "FixEnemyActivity" or "FixEnemyIdentity"
             or "RestoreDeferredPathCache" or "FixGrenadeSegment"
             || file == "CloseDetectionAdapter" && name == "CloseVisibleAdded"

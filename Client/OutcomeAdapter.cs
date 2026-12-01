@@ -356,28 +356,9 @@ public sealed partial class Plugin
             return;
         if (!Comet.Core.ReplayCapture.Detailed)
             return;
-        var json = Diagnostics.Serialize(
-            new
-            {
-                schema = 1,
-                session,
-                sequence = ++sequence,
-                feature = "E04",
-                stage = "evaluated",
-                decision = "TacticalOutcome",
-                reason = t.Reason,
-                realtime = Time.realtimeSinceStartup,
-                utc = DateTime.UtcNow.ToString("O"),
-                configRevision = config?.Revision ?? 0,
-                outcomeConfig = config?.Outcomes,
-                profileId = s.ProfileId,
-                name = s.Name,
-                botInstance = s.Id,
-                outcome = t,
-            }
-        );
-        diagnostics?.Write(json);
-        Api.Decisions.Publish(json, ex =>
+        var stamp = new ReplayStamp(session, ++sequence, Time.realtimeSinceStartup, DateTime.UtcNow.ToString("O"),
+            config?.Revision ?? 0, s.ProfileId, s.Name, s.Id);
+        Diagnostics.PublishSnapshot(diagnostics, stamp.Capture(t, config?.Outcomes), ex =>
         {
             if (!subscriberWarned)
             {

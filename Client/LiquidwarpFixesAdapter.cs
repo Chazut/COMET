@@ -195,7 +195,8 @@ public sealed partial class Plugin
     private static bool FixEnemyActivity(Enemy enemy, ref bool __result)
     {
         // Official SAIN already produces the corrected answer when these flags agree.
-        if (enemy == null || (enemy.EnemyPlayerComponent?.IsActive == true) == enemy.PlayerComponent.IsActive)
+        if (enemy == null || (enemy.EnemyPlayerComponent?.IsActive == true) == enemy.PlayerComponent.IsActive
+            || enemy.Bot?.BotActive != true || enemy.Bot.GameEnding)
             return true;
         var p = Instance;
         if (p == null || !p.NativeFixScope(enemy.Bot))
