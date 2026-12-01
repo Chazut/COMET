@@ -437,6 +437,7 @@ namespace Comet.Client
 
     internal class BotState
     {
+        internal Comet.Core.ReplayGestures Gestures;
         public RestLightsRuntime RestLights = new();
         public TacticalDevicesRuntime TacticalDevices = new();
         public LightDisciplineRuntime LightDiscipline = new();

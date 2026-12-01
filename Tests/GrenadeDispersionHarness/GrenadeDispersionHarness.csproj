@@ -7,6 +7,8 @@
     <NoWarn>CS9113</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Support/UnsubscribedGestures.cs" Link="UnsubscribedGestures.cs" />
+    <Compile Include="../Support/UnsubscribedMovement.cs" Link="UnsubscribedMovement.cs" />
     <Compile Include="../GrenadeReactionHarness/Stubs.cs" Link="Stubs.cs" />
     <Compile Include="../../Client/OwnGrenadeSafetyAdapter.cs" Link="OwnGrenadeSafetyAdapter.cs" />
     <Compile Include="../../Client/GrenadeReactionAdapter.cs" Link="GrenadeReactionAdapter.cs" />

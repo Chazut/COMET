@@ -17,6 +17,8 @@ foreach (
     {
         "none",
         "disabled",
+        "raid-review",
+        "mod-disabled",
         "client",
         "scav",
         "human",
@@ -39,7 +41,11 @@ foreach (
     {
         Mixing = new() { Encounter = 1, Opportunity = 1 },
     };
-    cp.config!.TacticCounters.Enabled = gate != "disabled";
+    // Counters have two consumers: extended replay and Raid Review's essential stream.
+    cp.config!.EssentialReplayData = gate != "disabled";
+    cp.config.ExtendedReplayData = gate is not ("disabled" or "raid-review");
+    cp.config.Enabled = gate != "mod-disabled";
+    ReplayCapture.Configure(cp.config.RecordEssentialReplay(), cp.config.RecordExtendedReplay(), false, gate == "raid-review");
     if (gate == "client")
         cp.Authority = false;
     if (gate == "scav")
@@ -69,10 +75,10 @@ foreach (
     for (int i = 0; i < 20; i++)
         cp.CounterTick(cb, cs);
     Check(
-        cp.CounterEvents == (gate == "none" ? 1 : 0),
+        cp.CounterEvents == (gate is "none" or "raid-review" ? 1 : 0),
         "T02 observes one real start, respecting " + gate
     );
-    if (gate == "none")
+    if (gate is "none" or "raid-review")
     {
         cs.Mixing.Opportunity++;
         cp.CounterTick(cb, cs);
@@ -87,6 +93,7 @@ foreach (
             "T02 diagnostic failure cannot release combat or spam logs"
         );
 }
+ReplayCapture.Configure(true, true, true, true);
 (Plugin p, BotComponent b, BotState s) Setup()
 {
     var p = new Plugin();

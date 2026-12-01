@@ -159,6 +159,11 @@ partial class Probe
     static bool RecordingGestures => ReplayCapture.Essential && Api.Decisions.HasSubscribers;
     void PublishGesture(BotState bot, string feature, string decision) =>
         Api.Decisions.Publish(decision, error => throw error);
+    void PublishReplayAction(BotState bot, string feature, string stage, string decision)
+    {
+        if (stage != "performed") throw new Exception("Unexpected gesture stage: " + stage);
+        PublishGesture(bot, feature, decision);
+    }
     static Probe Instance = null!;
     CometConfig config = new();
     Sink diagnostics = new();
@@ -341,6 +346,18 @@ partial class Probe
         s.ReloadTiming.Policy.Trace.Loaded++;
         p.RecordReloadTiming(b, s);
         Check(p.sequence == reloadSequence + 2, "W01 journal alone sees changed rounds");
+        ReplayCapture.Configure(true, false, false, false);
+        Api.Decisions.HasSubscribers = true;
+        s.SilentTrace.Accepted = true;
+        s.SilentTrace.Target = "target";
+        int gesturesBefore = Api.Decisions.Lines.Count;
+        p.RecordSilent(s);
+        Check(Api.Decisions.Lines.Count == gesturesBefore, "P08 request alone is silent");
+        s.SilentTrace.ActionObserved = true;
+        p.RecordSilent(s);
+        p.RecordSilent(s);
+        Check(Api.Decisions.Lines.Count == gesturesBefore + 1 && Api.Decisions.Lines[^1] == "SearchedAfterSilence",
+            "P08 observed search publishes one essential gesture per episode");
         Console.WriteLine(
             $"Diagnostic/P09 production gate: {checks} checks passed, {allocated} bytes for 300000 suppressed calls; forced/changed/heartbeat/RR events retained."
         );

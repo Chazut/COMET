@@ -597,6 +597,8 @@ namespace Comet.Client
 {
     internal class BotState(BotComponent b)
     {
+        internal struct ReplayState { internal string? Gas; }
+        internal ReplayState Gestures;
         public GasRuntime Gas = new();
         public string ProfileId = b.ProfileId,
             Name = b.ProfileId,

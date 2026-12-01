@@ -9,6 +9,9 @@
   <ItemGroup>
     <Compile Include="../../Shared/IntegrationContract.cs" />
     <Compile Include="../../Shared/DecisionExecution.cs" />
-    <Compile Include="../IntegrationHarness/obj/probe/Observer.cs" />
+    <Compile Include="obj/probe/Observer.cs" />
   </ItemGroup>
+  <Target Name="ExtractObserver" BeforeTargets="CoreCompile">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../../Tools/IntegrationAudit&quot; -c Release -- &quot;$(MSBuildProjectDirectory)/../../Client&quot; &quot;$(MSBuildProjectDirectory)/obj/probe&quot;" />
+  </Target>
 </Project>

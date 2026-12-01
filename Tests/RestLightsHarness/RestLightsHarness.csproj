@@ -8,6 +8,7 @@
     <Optimize>false</Optimize>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Support/UnsubscribedGestures.cs" Link="UnsubscribedGestures.cs" />
     <Compile Include="../../Client/BotEligibility.cs" />
     <Compile Include="../../Shared/*.cs" Link="Core/%(Filename)%(Extension)" />
     <Compile Include="../../Client/LightDisciplineAdapter.cs" Link="LightDisciplineAdapter.cs" />

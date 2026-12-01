@@ -70,6 +70,12 @@ fragments.Add(
         + "}"
 );
 var source = "using System; using Comet.Core;\n" + string.Join("\n", fragments);
+var replay = CSharpSyntaxTree
+    .ParseText(File.ReadAllText(Path.Combine(root, "Client/ReplayGestureAdapter.cs")))
+    .GetRoot();
+var moment = replay.DescendantNodes().OfType<MethodDeclarationSyntax>()
+    .Single(method => method.Identifier.Text == "ReplayMoment");
+source += "\npartial class Probe {" + moment + "}";
 var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
     .Split(Path.PathSeparator)
     .Select(p => MetadataReference.CreateFromFile(p))

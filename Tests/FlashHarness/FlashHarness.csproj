@@ -7,6 +7,7 @@
     <NoWarn>CS0649;CS9113</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Support/UnsubscribedGestures.cs" Link="UnsubscribedGestures.cs" />
     <Compile Include="../../Client/FlashContinuityAdapter.cs" Link="FlashContinuityAdapter.cs" />
     <Compile Include="../../Shared/FlashContinuity.cs" Link="FlashContinuity.cs" />
     <Reference

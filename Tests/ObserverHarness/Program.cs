@@ -110,6 +110,34 @@ foreach (string priority in new[] { "other-action", "self", "squad", "stale", "n
     );
     Check(p.Events.Count(e => e.Stage == "accepted") == 1, "one acceptance");
 }
+foreach (string scenario in new[] { "active", "expired", "rejected", "ghost" })
+{
+    var plugin = new Plugin { IsGhost = scenario == "ghost" };
+    var bot = new Bot();
+    var withdrawal = new Withdrawal();
+    withdrawal.Memory.Until = scenario == "expired" ? Time.time : Time.time + 1;
+    var state = new BotState
+    {
+        Decision = "BreakContact",
+        Feature = "A14",
+        Expected = ECombatDecision.Freeze,
+        RequestedFrame = Time.frameCount,
+        Withdrawal = withdrawal,
+    };
+    plugin.Track(bot, state);
+    Api.Decisions.LastWithdrawal = null;
+    plugin.Observe(new BotDecisionManager
+    {
+        Bot = bot,
+        CurrentCombatDecision = scenario == "rejected" ? ECombatDecision.None : ECombatDecision.Freeze,
+    });
+    Check(plugin.WithdrawalCalls == (scenario is "active" or "expired" ? 1 : 0), "follow accepted withdrawal: " + scenario);
+    Check(withdrawal.Memory.Announced == (scenario == "active"), "announce only active accepted withdrawal: " + scenario);
+    (string Profile, string Reason)? expected = scenario == "active" ? (state.ProfileId, withdrawal.Memory.Reason) : null;
+    Check(Api.Decisions.LastWithdrawal == expected,
+        "publish the accepted withdrawal reason: " + scenario);
+    if (scenario == "ghost") Check(state.Withdrawal == null, "inactive bot clears withdrawal");
+}
 Console.WriteLine(
     $"I01: {checks} checks of the production Accepted observer, with native/Unity test doubles."
 );
@@ -207,6 +235,19 @@ namespace Comet.ObserverProbe
         public bool ObserveNative(float now, string combat, string self, string squad) => false;
     }
 
+    sealed class Withdrawal
+    {
+        public readonly WithdrawalMemory Memory = new();
+    }
+
+    sealed class WithdrawalMemory
+    {
+        public string Reason = "outnumbered";
+        public float Until;
+        public bool Announced;
+        public bool Active(float now) => now < Until;
+    }
+
     sealed class BotState
     {
         public bool Retired;
@@ -220,12 +261,15 @@ namespace Comet.ObserverProbe
         public Situation Situation = new();
         public Intent Intent = new();
         public DecisionExecution Execution = new();
+        public Withdrawal? Withdrawal;
     }
 
     static class Api
     {
         public static class Decisions
         {
+            public static (string Profile, string Reason)? LastWithdrawal;
+            public static void SetWithdrawal(string profile, string reason) => LastWithdrawal = (profile, reason);
             public static void Set(string profile, string label) { }
         }
     }
@@ -247,6 +291,7 @@ namespace Comet.ObserverProbe
         public int Special,
             SpecialCalls;
         public List<Event> Events = new();
+        public int WithdrawalCalls;
         Log Logger = new();
 
         public void Track(Bot b, BotState s)
@@ -258,6 +303,8 @@ namespace Comet.ObserverProbe
         public void Observe(BotDecisionManager d) => Accepted(d);
 
         bool Ghost(string profile) => IsGhost;
+
+        void FollowWithdrawal(Bot b, BotState s) => WithdrawalCalls++;
 
         // Service arbitration is covered by ControlHarness; this harness exercises acceptance without a service.
         bool ObservePlanService(Bot bot, BotState state, bool observe) => false;

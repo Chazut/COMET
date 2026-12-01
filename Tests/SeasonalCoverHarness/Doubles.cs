@@ -44,6 +44,7 @@ namespace UnityEngine
         public static Vector3 operator /(Vector3 a, float n) => new(a.x / n, a.y / n, a.z / n);
 
         public float sqrMagnitude => x*x + y*y + z*z;
+        public static float Dot(Vector3 a, Vector3 b) => a.x*b.x + a.y*b.y + a.z*b.z;
         public float magnitude => MathF.Sqrt(sqrMagnitude);
         public override string ToString() => $"({x}, {y}, {z})";
         public Vector3 normalized => this / magnitude;
@@ -322,6 +323,8 @@ namespace Comet.Client
 
     internal class BotState
     {
+        internal Vector3 ReplayHitOrigin, ReplayHitCover;
+        internal float ReplayHitCoverUntil;
         internal SeasonalCoverRuntime SeasonalCover = new();
         internal CoverExposureRuntime CoverExposure = new();
         internal string ProfileId = "test",

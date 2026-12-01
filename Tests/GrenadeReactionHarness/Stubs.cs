@@ -108,6 +108,7 @@ namespace EFT
     }
     public class Player
     {
+        public bool IsInPronePose;
         public SAIN.Components.PlayerComponentSpace.PlayerComponent Component = new();
         public Vector3 Last;
 
@@ -335,6 +336,7 @@ namespace SAIN.SAINComponent.Classes.Mover
 {
     public interface IBotPathData
     {
+        bool Moving { get; }
         UnityEngine.AI.NavMeshPath NavMeshPath { get; }
         int CurrentIndex { get; }
         List<Vector3> PathPoints { get; }
@@ -404,6 +406,7 @@ namespace SAIN.SAINComponent.Classes.Mover
 
     public class BotPathDataManual : IBotPathData
     {
+        public bool Moving => !Stopped;
         public object? PathFinder;
         public int CurrentIndex { get; set; }
         public UnityEngine.AI.NavMeshPath NavMeshPath { get; set; } = new();

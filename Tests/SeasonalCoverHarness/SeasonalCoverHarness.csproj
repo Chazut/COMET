@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Support/UnsubscribedGestures.cs" Link="UnsubscribedGestures.cs" />
+    <Compile Include="../Support/UnsubscribedMovement.cs" Link="UnsubscribedMovement.cs" />
     <Compile Include="../../Client/SeasonalCoverAdapter.cs" Link="SeasonalCoverAdapter.cs" />
     <Compile Include="../../Client/CoverExposureAdapter.cs" Link="CoverExposureAdapter.cs" />
     <Compile Include="../../Client/ExposedCoverEscape.cs" Link="ExposedCoverEscape.cs" />

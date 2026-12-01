@@ -342,6 +342,8 @@ namespace Comet.Client
 
     internal class BotState
     {
+        internal struct ReplayState { internal string? Flash; }
+        internal ReplayState Gestures;
         internal readonly FlashRuntime Flash = new();
         internal readonly GasRuntime Gas = new();
         internal string ProfileId,

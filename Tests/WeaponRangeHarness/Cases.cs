@@ -138,7 +138,7 @@ namespace EFT.InventoryLogic
         public Magazine? GetCurrentMagazine() => CurrentMag;
         public Chamber GetMagazineSlot() => Chambers[0];
         public EReloadMode ReloadMode;
-        public enum EReloadMode { ExternalMagazine, ExternalMagazineWithInternalReloadSupport }
+        public enum EReloadMode { ExternalMagazine, InternalMagazine, OnlyBarrel, ExternalMagazineWithInternalReloadSupport }
         public EFireMode[] WeapFireType = Array.Empty<EFireMode>();
         public IEnumerable<Mod> Mods = Array.Empty<Mod>();
 
