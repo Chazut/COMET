@@ -17,12 +17,35 @@ public sealed partial class Plugin
     private static readonly AccessTools.FieldRef<EnemyKnownChecker, Enemy> abandonmentEnemy =
         AccessTools.FieldRefAccess<EnemyKnownChecker, Enemy>("Enemy");
 
-    private static void PatchSearchAbandonment(Harmony h)
+    private bool knownContactHookInstalled;
+    private bool searchContactRuleReady;
+
+    private void PatchKnownContactRules(Harmony h)
     {
+        if (knownContactHookInstalled)
+            return;
         h.Patch(
             AccessTools.Method(typeof(EnemyKnownChecker), "ShallKnowEnemy"),
-            postfix: new HarmonyMethod(typeof(Plugin), nameof(CheckSearchedPlace))
+            postfix: new HarmonyMethod(typeof(Plugin), nameof(ApplyKnownContactRules))
         );
+        knownContactHookInstalled = true;
+    }
+
+    private static void ApplyKnownContactRules(EnemyKnownChecker __instance, float currentTime, ref bool __result)
+    {
+        var p = Instance;
+        if (!__result || p == null)
+            return;
+        if (p.searchContactRuleReady)
+            CheckSearchedPlace(__instance, currentTime, ref __result);
+        if (__result && p.avoidanceReady)
+            LeaveAvoidedContact(__instance, ref __result);
+    }
+
+    private void PatchSearchAbandonment(Harmony h)
+    {
+        PatchKnownContactRules(h);
+        searchContactRuleReady = true;
         h.Patch(
             AccessTools.Method(typeof(EnemyKnownChecker), nameof(EnemyKnownChecker.TickEnemy)),
             postfix: new HarmonyMethod(typeof(Plugin), nameof(SearchForgetObserved))

@@ -15,7 +15,6 @@ public sealed partial class Plugin
 {
     private static Func<Enemy, float> closeThird = null!,
         closeUnknown = null!;
-    private static Func<EnemyVisionClass, Enemy> closeVisionEnemy = null!;
     private readonly Dictionary<string, int> closeCounters = new();
     private float nextCloseSummary,
         closeFaultUntil;
@@ -33,17 +32,13 @@ public sealed partial class Plugin
                 AccessTools
                     .Method(typeof(EnemyGainSightClass), "CalcUnknownMod")
                     .CreateDelegate(typeof(Func<Enemy, float>));
-        closeVisionEnemy = AccessTools.MethodDelegate<Func<EnemyVisionClass, Enemy>>(
-            AccessTools.PropertyGetter(typeof(EnemyVisionClass), "Enemy")
-        );
         h.Patch(
             AccessTools.Method(typeof(EnemyGainSightClass), "CalcModifier"),
             postfix: new HarmonyMethod(typeof(Plugin), nameof(CloseModifier))
         );
         h.Patch(
-            AccessTools.Method(typeof(EnemyVisionClass), "UpdateVisibleState"),
-            prefix: new HarmonyMethod(typeof(Plugin), nameof(CloseVisibleBefore)),
-            postfix: new HarmonyMethod(typeof(Plugin), nameof(CloseVisibleAfter))
+            AccessTools.Method(typeof(EnemyList), nameof(EnemyList.AddOrRemoveEnemy)),
+            postfix: new HarmonyMethod(typeof(Plugin), nameof(CloseVisibleAdded))
         );
     }
 
@@ -129,17 +124,16 @@ public sealed partial class Plugin
         return (float)t.FinalModifier;
     }
 
-    private static void CloseVisibleBefore(EnemyVisionClass __instance, out bool __state) =>
-        __state = __instance.IsVisible;
-
-    private static void CloseVisibleAfter(EnemyVisionClass __instance, bool __state)
+    // SAIN raises separate events for sight, line of sight and known contacts.
+    private static void CloseVisibleAdded(Enemy enemy, EnemyList __instance, bool value)
     {
+        if (!value || !ReferenceEquals(__instance, enemy.Bot.EnemyController.VisibleEnemies) || !enemy.IsVisible)
+            return;
         var p = Instance;
-        if (p == null || __state || !__instance.IsVisible)
+        if (p == null)
             return;
         try
         {
-            var enemy = closeVisionEnemy(__instance);
             if (
                 !p.CloseScoped(enemy.Bot)
                 || Time.time < p.closeFaultUntil

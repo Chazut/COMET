@@ -209,7 +209,7 @@ bool nativeKnown = true;
 int guards = hot.GuardCalls;
 for (int i = 0; i < 1000; i++)
 {
-    hot.CloseVisibleAfter(vision, false);
+    hot.CloseVisibleAdded(vision, true);
     hot.CheckSearchedPlace(search, ref nativeKnown);
     hot.SearchForgetObserved(search);
 }
@@ -223,7 +223,7 @@ Check(
 );
 vision.IsVisible = true;
 search.Relevant = search.Pending = true;
-hot.CloseVisibleAfter(vision, false);
+hot.CloseVisibleAdded(vision, true);
 hot.CheckSearchedPlace(search, ref nativeKnown);
 hot.SearchForgetObserved(search);
 Check(

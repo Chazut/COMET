@@ -39,6 +39,7 @@ static class Audit
         Comet.IntegrationProbe.TranspilerAudit.CheckPistolSwitchTimer();
         if (probe.Errors.Count > 0)
             throw new Exception(string.Join("\n", probe.Errors.Distinct()));
+        CheckContactHooks(probe);
         var selectDoorLeg = typeof(Comet.Client.Plugin).GetMethod("SelectDoorLeg", BindingFlags.NonPublic | BindingFlags.Static)!;
         var pathType = selectDoorLeg.GetParameters()[2].ParameterType;
         var manual = selectDoorLeg.GetParameters()[0].ParameterType.Assembly.GetType(
@@ -551,6 +552,48 @@ static class Audit
             || !exitChecks.Any(m => m.Name == "WalkableOpening"))
             throw new Exception("S11 must resolve named doors locally and validate doorless exterior passages.");
         Console.WriteLine("S11 real-DLL audit passed for local doors, doorless passages, the EFT registry and performance scopes.");
+    }
+
+    private static void CheckContactHooks(Comet.IntegrationProbe.ProbeHarmony probe)
+    {
+        if (probe.Hooks.Any(h => h.Target.Contains(".UpdateVisibleState("))
+            || probe.Hooks.Single(h => h.Target.Contains(".ShallKnowEnemy(")).Callback != "ApplyKnownContactRules"
+            || !probe.Hooks.Single(h => h.Callback == "CloseVisibleAdded").Target.Contains(".EnemyList.AddOrRemoveEnemy("))
+            throw new Exception("Only native list transitions and one known-contact postfix should be hooked.");
+
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var dispatch = typeof(Comet.Client.Plugin).GetMethod("ApplyKnownContactRules", flags)!;
+        var rules = Calls(dispatch).Select(m => m.Name).Where(n => n is "CheckSearchedPlace" or "LeaveAvoidedContact");
+        if (!rules.SequenceEqual(new[] { "CheckSearchedPlace", "LeaveAvoidedContact" }))
+            throw new Exception("A native/search rejection must precede the avoidance rule.");
+
+        var listOwner = typeof(SAIN.SAINComponent.Classes.EnemyClasses.SAINEnemyController);
+        var subscription = Calls(listOwner.GetMethod("EnemyAdded", BindingFlags.NonPublic | BindingFlags.Instance)!)
+            .Select(m => m.Name).ToList();
+        var visible = subscription.IndexOf("get_VisibleEnemies");
+        if (visible < 0 || !subscription.Skip(visible + 1).TakeWhile(n => n != "Subscribe").Contains("get_OnVisionChange"))
+            throw new Exception("SAIN must bind this bot's visible list to its personal sight signal.");
+        var filter = Calls(typeof(Comet.Client.Plugin).GetMethod("CloseVisibleAdded", flags)!)
+            .TakeWhile(m => m.Name != "EnterFault").Select(m => m.Name).ToArray();
+        if (!filter.Contains("get_VisibleEnemies") || !filter.Contains("get_IsVisible"))
+            throw new Exception("Other lists and hidden contacts must be filtered before processing acquisitions.");
+
+        // Drive the same SAIN signal fired by UpdateVisibleState, including a forced loss
+        // and reacquisition within one frame. Check that the list callback is synchronous.
+        var enemy = (SAIN.SAINComponent.Classes.EnemyClasses.Enemy)RuntimeHelpers.GetUninitializedObject(
+            typeof(SAIN.SAINComponent.Classes.EnemyClasses.Enemy));
+        var signal = new SAIN.SAINComponent.Classes.EnemyClasses.EnemyEvents.EnemyToggleEventTimeTracked(enemy, false);
+        var events = new List<(int, bool)>();
+        int step = 0;
+        signal.OnToggle += (visible, observed) => {
+            if (!ReferenceEquals(observed, enemy)) throw new Exception("Wrong contact");
+            events.Add((step, visible));
+        };
+        bool[] samples = { false, false, true, true, false, true, true, false };
+        for (; step < samples.Length; step++)
+            signal.CheckToggle(samples[step], 10f);
+        if (!events.SequenceEqual(new[] { (2, true), (4, false), (5, true), (7, false) }))
+            throw new Exception("SAIN visibility transitions lost or duplicated.");
     }
 
     // Read the shipped IL directly. Harmony's copier tries to prepare Unity methods

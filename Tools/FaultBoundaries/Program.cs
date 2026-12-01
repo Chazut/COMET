@@ -201,6 +201,16 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         string name = m.Identifier.Text,
             owner = (m.Parent as TypeDeclarationSyntax)?.Identifier.Text ?? "";
         bool callback = callbacks.TryGetValue(name, out var kind) && kind != "transpiler";
+        // The shared SAIN postfix only dispatches. Each independently optional rule
+        // still restores its own input and has its original fault/quarantine boundary.
+        if (file == "SearchAbandonmentAdapter" && name == "ApplyKnownContactRules")
+            return m;
+        if (file == "SearchAbandonmentAdapter" && name == "CheckSearchedPlace"
+            || file == "ConflictAvoidanceAdapter" && name == "LeaveAvoidedContact")
+        {
+            callback = true;
+            kind = "postfix";
+        }
         if (
             file is "ContactSafety" or "BotEligibility"
             || m.Body == null && m.ExpressionBody == null
@@ -337,6 +347,7 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         if (file == "ConflictAvoidanceAdapter" && name is "AvoidanceAimedFire" or "AvoidanceManualFire" or "LeaveAvoidedContact"
             || file == "LiquidwarpFixesAdapter" && name is "FixEnemyActivity" or "FixEnemyIdentity"
             or "RestoreDeferredPathCache" or "FixGrenadeSegment"
+            || file == "CloseDetectionAdapter" && name == "CloseVisibleAdded"
             || file == "WeaponReturnAdapter" && name == "KeepOffEmptyMain"
             || file == "ReloadInventoryAdapter" && name == "CompatibleBullets"
             || file == "OwnGrenadeSafetyAdapter" && name == "OwnGrenadeUpdate"
@@ -354,8 +365,6 @@ sealed class Boundaries(string file, Dictionary<string, string> callbacks, List<
         string preflight =
             file == "LocalExposureAdapter" && name == "ApplyLocalExposure"
                 ? "if (Instance?.config?.LightBasedDetection != true || enemy?.EnemyPlayer == null || !Instance.Authority) return;"
-            : file == "CloseDetectionAdapter" && name == "CloseVisibleAfter"
-                ? "if (__state || !__instance.IsVisible) return;"
             : file == "SearchAbandonmentAdapter" && name == "CheckSearchedPlace"
                 ? "if (!__result || !NeedsAbandonment(__instance, false)) return;"
             : file == "SearchAbandonmentAdapter" && name == "SearchForgetObserved"

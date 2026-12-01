@@ -164,7 +164,20 @@ foreach (
 }
 {
     var (p, b) = Setup();
-    C(!p.Guard(b) && p.states.Count == 0, "idle firearm no observer or log");
+    for (int i = 0; i < 10_000; i++)
+        if (p.Guard(b)) throw new Exception("Idle guard blocked a tactic");
+    C(p.SleepChecks == 0 && p.states.Count == 0, "idle guards never poll ghost state or create observers");
+    b.Player.HandsController = new MedicineHands();
+    C(p.Guard(b), "idle bot reacts on the first frame with medical hands");
+    b.Player.HandsController = new Hands();
+    p.UpdatePosture(b);
+    int released = p.SleepChecks;
+    for (int i = 0; i < 10_000; i++) p.UpdatePosture(b);
+    C(!p.states[b].MedicalPosture.Policy.Blocking && p.SleepChecks == released,
+        "tracked healthy bot skips scope polling after same-frame release");
+}
+{
+    var (p, b) = Setup();
     b.Player.HandsController = new MedicineHands();
     b.Player.IsInPronePose = true;
     b.Player.MovementContext.IsGrounded = false;

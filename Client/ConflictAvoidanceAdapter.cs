@@ -31,8 +31,7 @@ public sealed partial class Plugin
             prefix: new HarmonyMethod(typeof(Plugin), nameof(AvoidanceAimedFire)));
         h.Patch(AccessTools.Method(typeof(ManualShootClass), nameof(ManualShootClass.TryShoot)),
             prefix: new HarmonyMethod(typeof(Plugin), nameof(AvoidanceManualFire)));
-        h.Patch(AccessTools.Method(typeof(EnemyKnownChecker), "ShallKnowEnemy"),
-            postfix: new HarmonyMethod(typeof(Plugin), nameof(LeaveAvoidedContact)));
+        PatchKnownContactRules(h);
         avoidanceReady = true;
     }
 

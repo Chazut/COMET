@@ -81,20 +81,22 @@ public sealed partial class Plugin
                 else
                     metrics.MedicalTacticGuards++;
             }
+            if (b == null)
+                return false;
+            p.states.TryGetValue(b, out var s);
+            if (s?.MedicalPosture.Policy.Blocking != true && b.BotOwner?.Medecine?.Using != true
+                && b.Player?.HandsController is not IMedsController)
+                return false;
             if (!p.MedicalPostureScope(b))
             {
-                if (b != null && p.states.TryGetValue(b, out var old))
-                    p.EndMedicalPosture(old, "medical-posture-out-of-scope");
+                if (s != null)
+                    p.EndMedicalPosture(s, "medical-posture-out-of-scope");
                 return false;
             }
             var origin = MedicalPostureOrigin.TrackedGuard;
-            if (!p.states.TryGetValue(b, out var s))
+            if (s == null)
             {
-                if (
-                    b.BotOwner.Medecine?.Using != true
-                        && b.Player.HandsController is not IMedsController
-                    || p.states.Count >= 512
-                )
+                if (p.states.Count >= 512)
                     return false;
                 s = new BotState(b, p.config!, p.session);
                 p.states.Add(b, s);
@@ -119,6 +121,16 @@ public sealed partial class Plugin
         var r = s.MedicalPosture;
         if (r.Fault || r.Sampling)
             return;
+        if (b == null || b.Player is not { } player)
+        {
+            EndMedicalPosture(s, "medical-posture-out-of-scope");
+            return;
+        }
+        var m = b.BotOwner?.Medecine;
+        bool use = m?.Using == true,
+            hands = player.HandsController is IMedsController;
+        if (!use && !hands && !r.Policy.Blocking)
+            return;
         if (origin == MedicalPostureOrigin.TrackedGuard)
         {
             if (metrics != null)
@@ -129,11 +141,6 @@ public sealed partial class Plugin
             EndMedicalPosture(s, "medical-posture-out-of-scope");
             return;
         }
-        var m = b.BotOwner.Medecine;
-        bool use = m?.Using == true,
-            hands = b.Player.HandsController is IMedsController;
-        if (!use && !hands && !r.Policy.Blocking)
-            return;
         var previous = r.Policy.Trace;
         bool changed = previous == null || previous.Using != use || previous.MedicineHands != hands;
         if (!changed && Time.time < r.Next)
@@ -156,13 +163,13 @@ public sealed partial class Plugin
                     MedicineHands = hands,
                     WeaponReady = WeaponHandsReady(
                         b,
-                        b.Player.HandsController as Player.FirearmController
+                        player.HandsController as Player.FirearmController
                     ),
                     Tilt = lean.LeanAngleValue.LastSmoothedValue,
                     NeutralTarget = lean.LeanDirection == LeanSetting.None,
-                    Grounded = b.Player.MovementContext.IsGrounded,
+                    Grounded = player.MovementContext.IsGrounded,
                     Treatment = treatment,
-                    Item = hands ? b.Player.HandsController?.Item?.Id.ToString() ?? "" : "",
+                    Item = hands ? player.HandsController?.Item?.Id.ToString() ?? "" : "",
                 },
                 config.MedicalPosture
             );
