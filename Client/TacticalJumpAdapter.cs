@@ -190,6 +190,9 @@ public sealed partial class Plugin
     {
         var p = Instance;
         var b = mover.Bot;
+        // Optional Advanced Movement: a sprint slide shot instead of this jump, sometimes.
+        if (TryAdvMoveRushJump(b))
+            return true;
         if (
             p?.config == null
             || !p.config.Enabled

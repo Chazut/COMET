@@ -246,6 +246,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             RunIntegration("PatchRetreatWeave", () => PatchRetreatWeave(harmony));
 
             RunIntegration("PatchTacticalJump", () => PatchTacticalJump(harmony));
+            RunIntegration("PatchAdvancedMovement", () => PatchAdvancedMovement(harmony));
             RunIntegration("PatchOpeningShot", () => PatchOpeningShot(harmony));
             RunIntegration("PatchConflictAvoidance", () => PatchConflictAvoidance(harmony));
 
@@ -364,6 +365,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     private void Update()
     {
         embeddedFika.Update();
+        TickAdvancedMovement();
         diagnosticStorage?.Tick(Singleton<GameWorld>.Instantiated, Time.realtimeSinceStartup);
         PerformanceCapture.Tick();
         Api.Decisions.Pump(Time.frameCount);
@@ -2071,6 +2073,7 @@ internal sealed class BotState
     internal readonly SquadFireRuntime SquadFire = new();
     internal readonly FireLaneRuntime FireLane = new();
     internal readonly TacticalJumpRuntime TacticalJump = new();
+    internal float AdvMoveNextRushTry;
     internal readonly ReloadTimingRuntime ReloadTiming = new();
     internal readonly PistolSwapRuntime PistolSwap = new();
     internal readonly WeaponSyncRuntime WeaponSync = new();
