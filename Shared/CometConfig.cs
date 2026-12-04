@@ -120,6 +120,7 @@ public sealed class CometConfig
     public CoverFeintConfig CoverFeint { get; set; } = new();
     public OutdoorRelocationConfig OutdoorRelocation { get; set; } = new();
     public TacticalJumpConfig TacticalJump { get; set; } = new();
+    public AdvancedMovementConfig AdvancedMovement { get; set; } = new();
     public HoldAngleConfig HoldAngle { get; set; } = new();
     public int Schema { get; set; } = 1;
     public long Revision { get; set; } = 1;
@@ -359,6 +360,9 @@ public sealed class CometConfig
         if (TacticalJump == null)
             throw new ArgumentException("Missing tactical jump settings.");
         TacticalJump.Validate();
+        if (AdvancedMovement == null)
+            throw new ArgumentException("Missing advanced movement settings.");
+        AdvancedMovement.Validate();
         if (AngleWatch == null)
             throw new ArgumentException("Missing angle watch settings.");
         AngleWatch.Validate();

@@ -388,7 +388,9 @@ public sealed partial class Plugin
         float metres = 8 - distance;
         if (metres > 0 && b.Grenade.GrenadeReactionClass.EstimatedTimeRemaining * 5 < metres)
         {
-            b.Mover.Prone.SetProne(true);
+            // Optional Advanced Movement: dive away first, then lie prone where it lands.
+            if (!TryAdvMoveGrenadeDive(b, away, r.Selected))
+                b.Mover.Prone.SetProne(true);
             r.Prone = true;
             r.ReplayProneProjectile = r.Hazard.Projectile;
             r.Path = null;

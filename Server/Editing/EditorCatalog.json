@@ -306,6 +306,12 @@
       "Category": "Movement",
       "Summary": "Allow firing during an otherwise eligible tactical jump, subject to normal aiming checks."
     },
+    "AdvancedMovement": {
+      "Title": "Bot slides and dives (Advanced Movement) - optional",
+      "Description": "Only with Sage's Advanced Movement installed; without it nothing here runs. Off by default: ask the Advanced Movement author before turning it on for a public pack. When on, PMCs and AI player scavs can slide the last meters into cover under fire, slide at an enemy they rush, swap a rush jump for a sprint slide shot, zig-zag slide or dive when fleeing hurt, and dive away from a grenade they can't outrun. The body is posed by Advanced Movement's own installed clips (the calls its Fika add-on uses); the movement itself is COMET's: a straight lane checked for walls, height changes and room to lie down. Bots whose outfit carries a second copy of the skeleton, or whose body comes out twisted, never slide. Off while Fika is loaded.",
+      "Category": "Movement",
+      "Summary": "Optional slides and dives with Advanced Movement installed."
+    },
     "RetreatWeave": {
       "Title": "Evade while sprinting to cover - M11",
       "Description": "PMCs fleeing a personally perceived threat behind them can zigzag, lower their head and mix in running jumps. This can continue until cover is reached. SAIN keeps the route, movement speed and physics. Intermediate jumps stop within 6 m of cover; the arrival jump gets one roll at 3-5 m. The bot runs straight while airborne. Obstacles, uncertain landings, firing and lost progress take priority. The event stream for Raid Review and Satellite separates requests, accepted jumps, observed takeoff and landing.",
@@ -4585,6 +4591,176 @@
       "Section": "TacticalJump",
       "Simple": false,
       "Unit": "s"
+    },
+    "AdvancedMovement.Enabled": {
+      "Label": "Use Advanced Movement slides and dives",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.GrenadeDive": {
+      "Label": "Dive away from a grenade",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.GrenadeDiveChance": {
+      "Label": "Grenade dive chance",
+      "Help": "Rolled when the bot can't outrun the blast, has an open lane where its body faces and room to lie down; otherwise it drops prone as before.",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.CoverSlide": {
+      "Label": "Slide into cover",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.CoverSlideChance": {
+      "Label": "Cover slide chance",
+      "Help": "Rolled once per cover point, sprinting 3-5.5 m from it under fire or with the enemy in sight (doubled in a close face-off).",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.RushSlide": {
+      "Label": "Slide at a rushed enemy",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.RushSlideChance": {
+      "Label": "Rush slide chance",
+      "Help": "Chad, GigaChad and Wreckless only, 5.5-12 m from the enemy they just saw; they keep aiming and fire from the hip.",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.SprintSlideShot": {
+      "Label": "Sprint slide shot instead of a rush jump",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.SprintSlideShotChance": {
+      "Label": "Sprint slide shot chance",
+      "Help": "Rolled at most every 3 s at a rush jump moment; a miss keeps the jump.",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.RetreatSlide": {
+      "Label": "Slide while running away",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.RetreatSlideChance": {
+      "Label": "Retreat slide chance",
+      "Help": "Under fire or in sight while sprinting to cover, alternating sides.",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.DesperateDive": {
+      "Label": "Desperate dive",
+      "Help": "",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.DesperateDiveChance": {
+      "Label": "Desperate dive chance",
+      "Help": "Badly hurt (shot at or seen within 40 m) or hit several times in 2 s: dive ahead out of the enemy's sight.",
+      "Min": 0,
+      "Max": 100,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "%"
+    },
+    "AdvancedMovement.DesperateDiveHits": {
+      "Label": "Hits in 2 s for a desperate dive",
+      "Help": "",
+      "Min": 1,
+      "Max": 10,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "hits"
+    },
+    "AdvancedMovement.CooldownSeconds": {
+      "Label": "Seconds between moves of one bot",
+      "Help": "",
+      "Min": 0,
+      "Max": 120,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false,
+      "Unit": "s"
+    },
+    "AdvancedMovement.MovingShotFix": {
+      "Label": "Aim shots fired mid-slide",
+      "Help": "A clip lays the torso back so the muzzle leaves the aim line; shots then go from the muzzle to the aimed point with 1 deg of extra spread.",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.TestModeAlways": {
+      "Label": "Test: every eligible move",
+      "Help": "Ignores the chances. Testing only.",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
+    },
+    "AdvancedMovement.Log": {
+      "Label": "Log every move",
+      "Help": "One BepInEx log line per started, finished or refused move, and a counter summary at raid end.",
+      "Min": null,
+      "Max": null,
+      "Scale": 1,
+      "Section": "AdvancedMovement",
+      "Simple": false
     },
     "HoldAngle.Enabled": {
       "Label": "Correct a blocked angle during a COMET Hold",
